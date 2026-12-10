@@ -31,12 +31,15 @@ SCHEMA = [
         PRIMARY KEY(uid, service))""",
     """CREATE TABLE IF NOT EXISTS access_keys(
         access_key TEXT PRIMARY KEY, created_at BIGINT NOT NULL,
-        used_by BIGINT, used_at BIGINT)""",
+        used_by BIGINT, used_at BIGINT, max_uses INTEGER DEFAULT 1)""",
+    """CREATE TABLE IF NOT EXISTS key_uses(
+        access_key TEXT NOT NULL, uid BIGINT NOT NULL, ts BIGINT NOT NULL,
+        PRIMARY KEY(access_key, uid))""",
     """CREATE TABLE IF NOT EXISTS orders(
         id TEXT PRIMARY KEY, uid BIGINT NOT NULL, kind TEXT NOT NULL, item TEXT NOT NULL,
         amount BIGINT NOT NULL, status TEXT NOT NULL, pi_id TEXT, url TEXT,
         payload TEXT NOT NULL DEFAULT '{}', error TEXT, lease BIGINT,
-        created_at BIGINT NOT NULL, paid_at BIGINT)""",
+        created_at BIGINT NOT NULL, paid_at BIGINT, pay_data TEXT)""",
     """CREATE TABLE IF NOT EXISTS webhook_events(event_id TEXT PRIMARY KEY, received_at BIGINT NOT NULL)""",
     """CREATE TABLE IF NOT EXISTS attempts(ip TEXT NOT NULL, ts BIGINT NOT NULL)""",
     """CREATE TABLE IF NOT EXISTS audit(ts BIGINT NOT NULL, uid BIGINT, action TEXT NOT NULL, detail TEXT)""",
@@ -53,7 +56,7 @@ INDEXES = [
 
 # Bump when SCHEMA / migrations change. init() is skipped entirely when the DB already has this version,
 # which removes ~20 DDL / information_schema round trips from every serverless cold start.
-SCHEMA_VERSION = "2"
+SCHEMA_VERSION = "3"
 IDLE_PING_AFTER = 20  # seconds; idle pooled connections are verified before reuse
 
 DEFAULT_PACKS = [
@@ -195,6 +198,7 @@ class DB:
             c.execute("CREATE TABLE IF NOT EXISTS schema_meta(k TEXT PRIMARY KEY, v TEXT NOT NULL)")
             if not self.is_sqlite:
                 c.execute("ALTER TABLE access_keys ADD COLUMN IF NOT EXISTS used_at BIGINT")
+                c.execute("ALTER TABLE access_keys ADD COLUMN IF NOT EXISTS max_uses INTEGER DEFAULT 1")
                 c.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS free INTEGER NOT NULL DEFAULT 0")
                 c.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS banned INTEGER NOT NULL DEFAULT 0")
                 c.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS last_login BIGINT")
@@ -210,6 +214,7 @@ class DB:
                 c.execute("ALTER TABLE orders ADD COLUMN IF NOT EXISTS lease BIGINT")
                 c.execute("ALTER TABLE orders ADD COLUMN IF NOT EXISTS created_at BIGINT")
                 c.execute("ALTER TABLE orders ADD COLUMN IF NOT EXISTS paid_at BIGINT")
+                c.execute("ALTER TABLE orders ADD COLUMN IF NOT EXISTS pay_data TEXT")
                 nn_rows, _ = c.execute(
                     "SELECT column_name FROM information_schema.columns "
                     "WHERE table_schema = 'public' AND table_name = 'access_keys' "
@@ -236,6 +241,9 @@ class DB:
                 for pid, sort, price, coins, money in DEFAULT_PACKS:
                     c.execute("INSERT INTO coin_packs(id,sort,price,coins,money,active) VALUES(%s,%s,%s,%s,%s,1) "
                               "ON CONFLICT(id) DO NOTHING", (pid, sort, price, coins, money))
+            # keys redeemed before multi-account support count as one use by their original account
+            c.execute("INSERT INTO key_uses(access_key,uid,ts) SELECT access_key,used_by,COALESCE(used_at,0) "
+                      "FROM access_keys WHERE used_by IS NOT NULL ON CONFLICT DO NOTHING")
             for ix in INDEXES:
                 try:  # an old table with a different layout must never break startup
                     c.execute(ix)

@@ -399,14 +399,34 @@ def api_redeem(u):
         return jerr("Key буруу байна.")
     if too_many_attempts("key"):
         return jerr("Хэт олон оролдлого. Түр хүлээнэ үү.", 429)
-    n = db().x("UPDATE access_keys SET used_by=%s,used_at=%s WHERE access_key=%s AND used_by IS NULL",
-               (u["uid"], int(time.time()), key))
-    if n != 1:
+    res = redeem_key(u["uid"], key)
+    if res != "ok":
         record_attempt("key")
-        return jerr("Key буруу эсвэл ашиглагдсан байна.")
-    db().x("UPDATE users SET free=1 WHERE uid=%s", (u["uid"],))
+        return jerr("Key буруу байна." if res == "missing" else "Энэ key-ийн account-ын хязгаарт хүрсэн байна.")
     db().audit(u["uid"], "key", key)
     return jsonify(ok=True)
+
+
+def redeem_key(uid, key):
+    """One key may be activated on several accounts (access_keys.max_uses, 0 = unlimited).
+    Row-locked so two accounts racing for the last slot cannot both get it."""
+    with db().tx() as t:
+        rows = t.execute("SELECT access_key,max_uses FROM access_keys WHERE access_key=%s"
+                         + ("" if t.is_sqlite else " FOR UPDATE"), (key,))[0]
+        if not rows:
+            return "missing"
+        mx = rows[0]["max_uses"]
+        mx = 1 if mx is None else int(mx)
+        if not t.execute("SELECT 1 FROM key_uses WHERE access_key=%s AND uid=%s", (key, uid))[0]:
+            used = int(t.execute("SELECT COUNT(*) AS n FROM key_uses WHERE access_key=%s", (key,))[0][0]["n"])
+            if mx != 0 and used >= mx:
+                return "full"
+            now = int(time.time())
+            t.execute("INSERT INTO key_uses(access_key,uid,ts) VALUES(%s,%s,%s)", (key, uid, now))
+            t.execute("UPDATE access_keys SET used_by=COALESCE(used_by,%s),used_at=COALESCE(used_at,%s) WHERE access_key=%s",
+                      (uid, now, key))
+        t.execute("UPDATE users SET free=1 WHERE uid=%s", (uid,))
+    return "ok"
 
 
 # ---------------------------------------------------------------- services
@@ -457,23 +477,33 @@ def back_url(oid):
     return "%s/?order=%s" % (base, oid)
 
 
+def pay_of(oid):
+    o = get_order(oid)
+    try:
+        return json.loads(o["pay_data"]) if o and o.get("pay_data") else None
+    except ValueError:
+        return None
+
+
 def new_checkout(u, kind, item, amount, payload, label):
     uid = u["uid"]
     for o in db().q("SELECT * FROM orders WHERE uid=%s AND kind=%s AND item=%s AND amount=%s AND status='pending' "
                     "AND created_at>%s ORDER BY created_at DESC",
                     (uid, kind, item, amount, int(time.time()) - 600)):
-        if o["url"] and o["payload"] == json.dumps(payload, sort_keys=True):
+        if (o["url"] or o.get("pay_data")) and o["payload"] == json.dumps(payload, sort_keys=True):
             return o["id"], o["url"]
     oid = secrets.token_urlsafe(12)
     db().x("INSERT INTO orders(id,uid,kind,item,amount,status,payload,created_at) VALUES(%s,%s,%s,%s,%s,'pending',%s,%s)",
            (oid, uid, kind, item, amount, json.dumps(payload, sort_keys=True), int(time.time())))
     try:
-        pi_id, url = payments.create_checkout(oid, amount, "ARHAT CPM %s" % label, back_url(oid),
-                                              {"uid": str(uid), "kind": kind, "item": item})
+        pi_id, url, pay = payments.create_checkout(oid, amount, "ARHAT CPM %s" % label, back_url(oid),
+                                                   {"uid": str(uid), "kind": kind, "item": item},
+                                                   callback_url="%s/webhooks/qpay/%s" % (PUBLIC_BASE_URL or request.host_url.rstrip("/"), oid))
     except Exception as e:
         db().x("UPDATE orders SET status='error',error=%s WHERE id=%s", (str(e)[:300], oid))
         raise
-    db().x("UPDATE orders SET pi_id=%s,url=%s WHERE id=%s", (pi_id, url, oid))
+    db().x("UPDATE orders SET pi_id=%s,url=%s,pay_data=%s WHERE id=%s",
+           (pi_id, url, json.dumps(pay) if pay else None, oid))
     return oid, url
 
 
@@ -490,7 +520,7 @@ def api_coin_buy(u):
     except Exception:
         app.logger.exception("checkout")
         return jerr("Төлбөрийн хуудас үүсгэж чадсангүй. Түр хүлээгээд дахин оролдоно уу.", 502)
-    return jsonify(ok=True, order=oid, url=url)
+    return jsonify(ok=True, order=oid, url=url, qpay=pay_of(oid))
 
 
 @app.post("/api/service/buy")
@@ -507,7 +537,7 @@ def api_service_buy(u):
     except Exception:
         app.logger.exception("checkout")
         return jerr("Төлбөрийн хуудас үүсгэж чадсангүй. Түр хүлээгээд дахин оролдоно уу.", 502)
-    return jsonify(ok=True, order=oid, url=url)
+    return jsonify(ok=True, order=oid, url=url, qpay=pay_of(oid))
 
 
 def take_lease(oid):
@@ -569,7 +599,7 @@ def settle(oid):
             db().x("UPDATE orders SET status='expired' WHERE id=%s AND status='pending'", (oid,))
             return get_order(oid)
         try:
-            paid = payments.check_paid(o["pi_id"], o["amount"])
+            paid = payments.check_paid(o["pi_id"], o["amount"], (pay_of(oid) or {}).get("provider", "wire"))
         except payments.Mismatch as e:
             db().x("UPDATE orders SET status='mismatch',error=%s WHERE id=%s AND status='pending'", (str(e)[:200], oid))
             db().audit(o["uid"], "mismatch", oid)
@@ -589,7 +619,8 @@ def settle(oid):
 def order_view(o):
     payload = json.loads(o["payload"] or "{}")
     return {"id": o["id"], "kind": o["kind"], "item": o["item"], "amount": int(o["amount"]),
-            "status": o["status"], "error": o["error"], "url": o["url"] if o["status"] == "pending" else None,
+            "status": o["status"], "error": o["error"], "url": (o["url"] or None) if o["status"] == "pending" else None,
+            "qpay": pay_of(o["id"]) if o["status"] == "pending" else None,
             "coin_before": payload.get("coin_before"), "coin_after": payload.get("coin_after"),
             "money_before": payload.get("money_before"), "money_after": payload.get("money_after")}
 
@@ -610,6 +641,14 @@ def api_order_retry(u, oid):
     if not o or o["uid"] != u["uid"]:
         return jerr("Захиалга олдсонгүй.", 404)
     return jsonify(order_view(settle(oid)))
+
+
+@app.get("/webhooks/qpay/<oid>")
+def qpay_webhook(oid):
+    # QPay calls this after payment. Nothing in the request is trusted: settle() asks QPay itself.
+    if get_order(oid):
+        settle(oid)
+    return "SUCCESS", 200
 
 
 @app.post("/webhooks/wire")
@@ -658,7 +697,9 @@ def admin_state():
     services = [{"id": s[0], "label": s[1], "price": prices.get(s[0], 0)} for s in SERVICES if s[0] not in KEY_ONLY]
     packs = [{"id": r["id"], "price": int(r["price"]), "coins": int(r["coins"]), "money": int(r["money"]),
               "active": int(r["active"])} for r in db().q("SELECT * FROM coin_packs ORDER BY sort")]
-    keys = db().q("SELECT access_key,created_at,used_by,used_at FROM access_keys ORDER BY created_at DESC LIMIT 200")
+    keys = db().q("SELECT k.access_key,k.created_at,k.used_by,k.used_at,COALESCE(k.max_uses,1) AS max_uses,"
+                  "(SELECT COUNT(*) FROM key_uses u WHERE u.access_key=k.access_key) AS uses "
+                  "FROM access_keys k ORDER BY k.created_at DESC LIMIT 200")
     users = db().q("SELECT uid,email,name,free,banned,last_login FROM users ORDER BY last_login DESC LIMIT 300")
     orders = db().q("SELECT id,uid,kind,item,amount,status,error,created_at FROM orders ORDER BY created_at DESC LIMIT 200")
     total = db().q1("SELECT COALESCE(SUM(amount),0) AS s, COUNT(*) AS n FROM orders WHERE status IN ('paid','done')")
@@ -667,7 +708,8 @@ def admin_state():
     cnt = db().q1("SELECT (SELECT COUNT(*) FROM users) AS u, "
                   "(SELECT COUNT(*) FROM orders WHERE status='paid') AS stuck, "
                   "(SELECT COUNT(*) FROM orders WHERE status='pending') AS pending, "
-                  "(SELECT COUNT(*) FROM access_keys WHERE used_by IS NULL) AS keys_free")
+                  "(SELECT COUNT(*) FROM access_keys k WHERE COALESCE(k.max_uses,1)=0 OR "
+                  "(SELECT COUNT(*) FROM key_uses u WHERE u.access_key=k.access_key)<COALESCE(k.max_uses,1)) AS keys_free")
     return jsonify(services=services, packs=packs, keys=keys, users=users, orders=orders,
                    revenue=int(total["s"]), paid_orders=int(total["n"]), revenue_24h=int(day["s"]),
                    users_total=int(cnt["u"]), stuck=int(cnt["stuck"]), pending=int(cnt["pending"]),
@@ -719,14 +761,16 @@ def admin_pack():
 @app.post("/admin/api/keys/create")
 @admin_required
 def admin_keys_create():
+    d = request.get_json(silent=True) or {}
     try:
-        n = max(1, min(50, int((request.get_json(silent=True) or {}).get("count", 1))))
+        n = max(1, min(50, int(d.get("count", 1))))
+        uses = max(0, min(1000, int(d.get("uses", 1))))  # accounts per key, 0 = unlimited
     except (TypeError, ValueError):
-        n = 1
+        n, uses = 1, 1
     keys = []
     for _ in range(n):
         k = "ARHAT-" + secrets.token_hex(6).upper()
-        db().x("INSERT INTO access_keys(access_key,created_at) VALUES(%s,%s)", (k, int(time.time())))
+        db().x("INSERT INTO access_keys(access_key,created_at,max_uses) VALUES(%s,%s,%s)", (k, int(time.time()), uses))
         keys.append(k)
     return jsonify(ok=True, keys=keys)
 
@@ -735,7 +779,24 @@ def admin_keys_create():
 @admin_required
 def admin_keys_delete():
     k = str((request.get_json(silent=True) or {}).get("key", "")).strip().upper()
-    n = db().x("DELETE FROM access_keys WHERE access_key=%s AND used_by IS NULL", (k,))
+    if db().q1("SELECT 1 AS x FROM key_uses WHERE access_key=%s", (k,)):
+        return jerr("Ашиглагдсан key-г устгах боломжгүй.")
+    n = db().x("DELETE FROM access_keys WHERE access_key=%s", (k,))
+    return jsonify(ok=n == 1)
+
+
+@app.post("/admin/api/keys/limit")
+@admin_required
+def admin_keys_limit():
+    d = request.get_json(silent=True) or {}
+    k = str(d.get("key", "")).strip().upper()
+    try:
+        m = int(d.get("max_uses"))
+        if m < 0 or m > 1000:
+            raise ValueError
+    except (TypeError, ValueError):
+        return jerr("Хязгаар 0-1000 (0 = хязгааргүй).")
+    n = db().x("UPDATE access_keys SET max_uses=%s WHERE access_key=%s", (m, k))
     return jsonify(ok=n == 1)
 
 
