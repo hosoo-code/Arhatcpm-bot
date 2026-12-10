@@ -136,12 +136,15 @@ def check_qpay_paid(invoice_id, amount):
     return True
 
 
+WIRE_PAID_STATUSES = {"succeeded", "paid", "completed", "complete", "captured", "success", "successful"}
+
+
 def check_paid(pi_id, amount, provider="wire"):
     """True if the provider says this order is paid for the right amount; False if not yet."""
     if provider == "qpay":
         return check_qpay_paid(pi_id, amount)
     pi = wire("GET", "/payment_intents/%s" % pi_id)
-    if pi.get("status") != "succeeded":
+    if str(pi.get("status", "")).lower() not in WIRE_PAID_STATUSES:
         return False
     if int(pi.get("amount", -1)) != int(amount) or pi.get("currency") != "MNT":
         raise Mismatch("%s %s" % (pi.get("amount"), pi.get("currency")))

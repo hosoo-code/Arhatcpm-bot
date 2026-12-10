@@ -645,8 +645,9 @@ def settle(oid):
             db().x("UPDATE orders SET status='mismatch',error=%s WHERE id=%s AND status='pending'", (str(e)[:200], oid))
             db().audit(o["uid"], "mismatch", oid)
             return get_order(oid)
-        except Exception:
+        except Exception as e:
             app.logger.exception("wire check")
+            db().x("UPDATE orders SET error=%s WHERE id=%s AND status='pending'", (("check: " + str(e))[:200], oid))
             return o
         if paid:
             db().x("UPDATE orders SET status='paid',paid_at=%s WHERE id=%s AND status='pending'", (int(time.time()), oid))
@@ -894,6 +895,28 @@ def admin_user_delete():
     account_invalidate(uid)
     db().audit(uid, "admin_delete", "user deleted")
     return jsonify(ok=True)
+
+
+@app.post("/admin/api/order/diag")
+@admin_required
+def admin_order_diag():
+    """Ask the payment provider directly what it thinks of this order, then re-run settle()."""
+    oid = str((request.get_json(silent=True) or {}).get("id", ""))
+    o = get_order(oid)
+    if not o:
+        return jerr("Захиалга олдсонгүй.", 404)
+    info = {"provider": (pay_of(oid) or {}).get("provider", "wire"), "pi_id": o["pi_id"]}
+    try:
+        if info["provider"] == "wire" and o["pi_id"]:
+            pi = payments.wire("GET", "/payment_intents/%s" % o["pi_id"])
+            for k in ("status", "amount", "currency", "last_payment_error", "cancellation_reason"):
+                if k in pi:
+                    info[k] = pi[k]
+            info["keys"] = sorted(pi.keys())[:25]
+    except Exception as e:
+        info["error"] = str(e)[:300]
+    o2 = settle(oid)
+    return jsonify(ok=True, info=info, order=order_view(o2) if o2 else None)
 
 
 @app.post("/admin/api/order/retry")
