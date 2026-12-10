@@ -83,6 +83,9 @@ td,th{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);word-b
 .qbox img{width:220px;max-width:70%;background:#fff;padding:8px;border-radius:12px;margin:10px auto;display:block}
 .qbanks{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}
 .qbanks a{display:block;padding:10px 6px;border:1px solid var(--line);border-radius:12px;color:inherit;text-decoration:none;font-size:14px}
+.qpb{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;padding:16px;margin:12px 0 6px;border:0;border-radius:14px;font-size:19px;font-weight:800;background:linear-gradient(135deg,#1a73e8,#00b8d9);color:#fff;cursor:pointer}
+.qpb small{font-weight:500;font-size:12px;opacity:.9;display:block}
+.qchips{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin:8px 0}.qchips span{border:1px solid var(--line);border-radius:99px;padding:3px 10px;font-size:12px}
 .qamt{font-size:22px;font-weight:700;margin:4px 0}
 header{position:sticky;top:0;z-index:5;margin:0 -16px;padding:14px 16px;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
 background:color-mix(in srgb,var(--bg) 78%,transparent)}
@@ -208,6 +211,15 @@ function renderAll(){
  $('#freeNote').textContent=me.free?'✅ Key/админ эрхтэй: бүх үйлчилгээ үнэгүй.':'';
  renderPacks();renderSvcs()}
 let qOv=null;
+function payChoose(title,amount,go){closeQpay();let done=false;let ov;
+ ov=qOv=el('div',{class:'qov',onclick:e=>{if(e.target===qOv)closeQpay()}},el('div',{class:'qbox'},
+  el('h3',{},title),el('div',{class:'qamt'},fmt(amount)+' ₮'),
+  el('button',{class:'qpb',onclick:async e=>{if(done)return;done=true;e.currentTarget.disabled=true;e.currentTarget.textContent='Түр хүлээнэ үү...';try{await go()}catch(x){toast(x.message,true)}finally{if(qOv===ov)closeQpay()}}},
+   el('span',{},'🏦 QPay-р төлөх',el('small',{},'Банкны апп-аараа QR уншуулж төлнө'))),
+  el('div',{class:'qchips'},el('span',{},'Хаан банк'),el('span',{},'Голомт'),el('span',{},'TDB'),el('span',{},'Төрийн банк'),el('span',{},'+ бусад')),
+  el('div',{class:'mut'},'Төлбөр орсны дараа автоматаар баталгаажна.'),
+  el('button',{class:'ghost',style:'margin-top:10px;width:100%',onclick:closeQpay},'Болих')));
+ document.body.append(qOv)}
 function closeQpay(){if(qOv){qOv.remove();qOv=null}}
 function showQpay(q,amount,oid,noTrack){closeQpay();
  const banks=(q.urls||[]).filter(u=>/^[a-z][a-z0-9+.-]*:/i.test(u.link)).map(u=>el('a',{href:u.link},u.description||u.name));
@@ -221,10 +233,10 @@ function showQpay(q,amount,oid,noTrack){closeQpay();
   el('button',{class:'ghost',style:'margin-top:10px;width:100%',onclick:closeQpay},'Хаах')));
  document.body.append(qOv);if(!noTrack)track(oid)}
 function goPay(r,amount){if(r.qpay)showQpay(r.qpay,amount,r.order);else location.href=r.url}
-async function buyPack(p,btn){if(busy)return;busy=true;try{await busyBtn(btn,async()=>{const r=await api('/api/coin/buy',{pack:p.id});goPay(r,p.price);busy=false})}catch(e){toast(e.message,true);busy=false}}
+async function buyPack(p,btn){if(busy)return;payChoose('🪙 '+fmt(p.coins)+' coin багц',p.price,async()=>{busy=true;try{const r=await api('/api/coin/buy',{pack:p.id});goPay(r,p.price)}finally{busy=false}})}
 async function runSvc(s,inputs,btn){if(busy)return;const params={};for(const k in inputs)params[k]=inputs[k].value;
  busy=true;try{await busyBtn(btn,async()=>{const r=await api('/api/service/run',{service:s.id,params});me.credits=r.credits;renderAll();toast((r.ok?'✅ ':'❌ ')+(r.message||(r.ok?'Амжилттай':'Амжилтгүй'))+(r.refunded?'\nТөлсөн эрх буцаан олгогдлоо.':''),!r.ok);loadAccount()})}
- catch(e){if(e.status===402){if(confirm(s.label+' — '+fmt(e.data.price)+' ₮ төлөх үү?')){try{const b=await api('/api/service/buy',{service:s.id});goPay(b,e.data.price)}catch(x){toast(x.message,true)}}}else toast(e.message,true)}finally{busy=false}}
+ catch(e){if(e.status===402){payChoose(s.label,e.data.price,async()=>{const b=await api('/api/service/buy',{service:s.id});goPay(b,e.data.price)})}else toast(e.message,true)}finally{busy=false}}
 async function track(oid){
  const b=$('#banner');b.replaceChildren(el('div',{class:'card banner'},'⏳ Төлбөрийн баталгаажуулалтыг хүлээж байна...'));
  for(let i=0;i<400;i++){let o;try{o=await api('/api/order/'+oid)}catch(e){if(e.status===401){b.replaceChildren();return}await new Promise(r=>setTimeout(r,4000));continue}
