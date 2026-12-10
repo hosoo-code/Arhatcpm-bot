@@ -17,7 +17,7 @@ SCHEMA = [
     """CREATE TABLE IF NOT EXISTS users(
         uid BIGINT PRIMARY KEY, email TEXT, firebase_uid TEXT, name TEXT,
         free INTEGER NOT NULL DEFAULT 0, banned INTEGER NOT NULL DEFAULT 0,
-        created_at BIGINT NOT NULL, last_login BIGINT)""",
+        created_at BIGINT NOT NULL, last_login BIGINT, sess_after BIGINT NOT NULL DEFAULT 0)""",
     """CREATE TABLE IF NOT EXISTS cpm_tokens(
         uid BIGINT PRIMARY KEY, auth_token TEXT, email TEXT, pw_enc TEXT,
         refresh_token TEXT, firebase_uid TEXT, expires_at DOUBLE PRECISION)""",
@@ -215,6 +215,7 @@ class DB:
                 c.execute("ALTER TABLE orders ADD COLUMN IF NOT EXISTS created_at BIGINT")
                 c.execute("ALTER TABLE orders ADD COLUMN IF NOT EXISTS paid_at BIGINT")
                 c.execute("ALTER TABLE orders ADD COLUMN IF NOT EXISTS pay_data TEXT")
+                c.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS sess_after BIGINT NOT NULL DEFAULT 0")
                 nn_rows, _ = c.execute(
                     "SELECT column_name FROM information_schema.columns "
                     "WHERE table_schema = 'public' AND table_name = 'access_keys' "

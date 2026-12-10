@@ -185,12 +185,18 @@ def uid_from_firebase(fuid):
     return int(hashlib.sha256(fuid.encode()).hexdigest()[:14], 16)
 
 
+def session_ok(u):
+    """False when the admin revoked this user's sessions after this browser logged in."""
+    iat = int((session.get("iats") or {}).get(str(u["uid"]), 0))
+    return iat >= int(u.get("sess_after") or 0)
+
+
 def cur_user():
     uid = session.get("uid")
     if not uid:
         return None
     u = db().q1("SELECT * FROM users WHERE uid=%s", (uid,))
-    if not u or u["banned"]:
+    if not u or u["banned"] or not session_ok(u):
         session.clear()
         return None
     return u
@@ -337,9 +343,12 @@ def api_login():
            "ON CONFLICT(uid) DO UPDATE SET email=excluded.email,last_login=excluded.last_login",
            (uid, email, fuid, now, now))
     linked = [x for x in (session.get("linked") or []) if str(x) != str(uid)]
+    iats = dict(session.get("iats") or {})
+    iats[str(uid)] = now
     session.clear()
     session["uid"] = uid
     session["linked"] = ([uid] + linked)[:5]
+    session["iats"] = {k: v for k, v in iats.items() if k in {str(x) for x in session["linked"]}}
     session.permanent = True
     db().audit(uid, "login", email)
     return jsonify(ok=True)
@@ -355,8 +364,8 @@ def linked_accounts():
     """Accounts this browser session has logged into with a password (max 5)."""
     out = []
     for x in session.get("linked") or []:
-        r = db().q1("SELECT uid,email,name,banned FROM users WHERE uid=%s", (x,))
-        if r and not r["banned"]:
+        r = db().q1("SELECT uid,email,name,banned,sess_after FROM users WHERE uid=%s", (x,))
+        if r and not r["banned"] and session_ok(r):
             out.append(r)
     return out
 
@@ -733,6 +742,8 @@ def admin_state():
                   "(SELECT COUNT(*) FROM key_uses u WHERE u.access_key=k.access_key) AS uses "
                   "FROM access_keys k ORDER BY k.created_at DESC LIMIT 200")
     users = db().q("SELECT uid,email,name,free,banned,last_login FROM users ORDER BY last_login DESC LIMIT 300")
+    for _u in users:
+        _u["uid"] = str(_u["uid"])  # 56-bit ids lose precision as JS numbers
     orders = db().q("SELECT id,uid,kind,item,amount,status,error,created_at FROM orders ORDER BY created_at DESC LIMIT 200")
     total = db().q1("SELECT COALESCE(SUM(amount),0) AS s, COUNT(*) AS n FROM orders WHERE status IN ('paid','done')")
     day = db().q1("SELECT COALESCE(SUM(amount),0) AS s FROM orders WHERE status IN ('paid','done') AND paid_at>%s",
@@ -800,6 +811,14 @@ def admin_keys_create():
     except (TypeError, ValueError):
         n, uses = 1, 1
     keys = []
+    custom = str(d.get("custom", "")).strip().upper()
+    if custom:
+        if not re.fullmatch(r"[A-Z0-9@_\-]{4,60}", custom):
+            return jerr("Key: 4-60 тэмдэгт, зөвхөн A-Z, 0-9, @ _ - ашиглана.")
+        if db().q1("SELECT 1 AS x FROM access_keys WHERE access_key=%s", (custom,)):
+            return jerr("Ийм key аль хэдийн байна.")
+        db().x("INSERT INTO access_keys(access_key,created_at,max_uses) VALUES(%s,%s,%s)", (custom, int(time.time()), uses))
+        return jsonify(ok=True, keys=[custom])
     for _ in range(n):
         k = "ARHAT-" + secrets.token_hex(6).upper()
         db().x("INSERT INTO access_keys(access_key,created_at,max_uses) VALUES(%s,%s,%s)", (k, int(time.time()), uses))
@@ -844,6 +863,36 @@ def admin_user():
         db().x("UPDATE users SET free=%s WHERE uid=%s", (1 if d["free"] else 0, uid))
     if "banned" in d:
         db().x("UPDATE users SET banned=%s WHERE uid=%s", (1 if d["banned"] else 0, uid))
+    return jsonify(ok=True)
+
+
+@app.post("/admin/api/user/revoke")
+@admin_required
+def admin_user_revoke():
+    try:
+        uid = int((request.get_json(silent=True) or {})["uid"])
+    except (KeyError, TypeError, ValueError):
+        return jerr("uid буруу.")
+    # drop the stored CPM token/password and invalidate every browser session of this user
+    db().x("DELETE FROM cpm_tokens WHERE uid=%s", (uid,))
+    db().x("UPDATE users SET sess_after=%s WHERE uid=%s", (int(time.time()) + 1, uid))
+    account_invalidate(uid)
+    db().audit(uid, "admin_revoke", "token revoked")
+    return jsonify(ok=True)
+
+
+@app.post("/admin/api/user/delete")
+@admin_required
+def admin_user_delete():
+    try:
+        uid = int((request.get_json(silent=True) or {})["uid"])
+    except (KeyError, TypeError, ValueError):
+        return jerr("uid буруу.")
+    # orders and audit rows are kept as payment records
+    for sql in ("DELETE FROM cpm_tokens WHERE uid=%s", "DELETE FROM credits WHERE uid=%s", "DELETE FROM users WHERE uid=%s"):
+        db().x(sql, (uid,))
+    account_invalidate(uid)
+    db().audit(uid, "admin_delete", "user deleted")
     return jsonify(ok=True)
 
 
