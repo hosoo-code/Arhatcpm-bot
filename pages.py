@@ -251,8 +251,21 @@ async function track(oid){
   await new Promise(r=>setTimeout(r,i<30?3000:8000))}
 }
 $('#loginForm').addEventListener('submit',async e=>{e.preventDefault();const b=$('#loginBtn');
- try{await busyBtn(b,async()=>{await api('/api/login',{email:$('#email').value.trim(),password:$('#password').value});$('#password').value='';
+ try{await busyBtn(b,async()=>{await api('/api/login',{email:$('#email').value.trim(),password:$('#password').value});saveMail($('#email').value.trim());$('#password').value='';
   const acc=api('/api/account');acc.catch(()=>{});await loadMe();loadAccount(false,acc);const q=new URLSearchParams(location.search).get('order');if(q)track(q)})}catch(e){toast(e.message,true)}});
+function recentMails(){try{return JSON.parse(localStorage.getItem('arhat_mails')||'[]')}catch(e){return[]}}
+function saveMail(m){try{const l=[m,...recentMails().filter(x=>x!==m)].slice(0,5);localStorage.setItem('arhat_mails',JSON.stringify(l))}catch(e){}}
+function fillMails(){$('#mails').replaceChildren(...recentMails().map(m=>el('option',{value:m})))}
+fillMails();
+$('#switchAcc').addEventListener('click',async()=>{let list=[];try{list=(await api('/api/accounts')).accounts}catch(e){toast(e.message,true);return}
+ closeQpay();
+ const rows=list.map(a=>el('button',{class:a.current?'':'ghost',style:'width:100%;margin:5px 0;text-align:left',onclick:async()=>{if(a.current){closeQpay();return}
+  try{await api('/api/switch',{uid:a.uid});cset('me',null);cset('acc',null);location.reload()}catch(e){toast(e.message,true)}}},(a.current?'✅ ':'👤 ')+(a.name?a.name+' — ':'')+a.email));
+ qOv=el('div',{class:'qov',onclick:e=>{if(e.target===qOv)closeQpay()}},el('div',{class:'qbox'},el('h3',{},'🔄 Аккаунт солих'),...rows,
+  list.length<5?el('button',{class:'ghost',style:'width:100%;margin:5px 0',onclick:()=>{closeQpay();fillMails();$('#login').classList.remove('hide');$('#app').classList.add('hide');$('#loginCancel').classList.remove('hide');$('#email').value='';$('#password').value='';$('#email').focus()}},'➕ Өөр аккаунт нэмэх'):null,
+  el('button',{class:'ghost',style:'width:100%;margin-top:8px',onclick:closeQpay},'Хаах')));
+ document.body.append(qOv)});
+$('#loginCancel').addEventListener('click',()=>location.reload());
 $('#logout').addEventListener('click',async()=>{try{await api('/api/logout',{})}catch(e){}me=null;haveAcc=false;show('login')});
 $('#svcQ').addEventListener('input',()=>me&&renderSvcs());
 $('#refresh').addEventListener('click',e=>busyBtn(e.currentTarget,()=>loadAccount(true)));
@@ -360,12 +373,12 @@ INDEX_HTML = _head("ARHAT CPM", '<link rel="preload" href="%s" as="script">' % A
 <section id="login" class="card hide"><div class="lg-h"><h1>CPM аккаунтаараа нэвтэрнэ үү</h1>
 <p class="mut">Таны CPM имэйл болон нууц үгийг зөвхөн таны аккаунт дээр үйлчилгээ үзүүлэхэд ашиглана. Нууц үг шифрлэгдэж хадгалагдана.</p>
 <ul class="hero"><li>⚡ Хурдан, автомат үйлчилгээ</li><li>🔒 Нууц үг шифрлэгдэж хадгалагдана</li><li>🪙 Төлбөр ормогц coin автоматаар нэмэгдэнэ</li></ul></div>
-<form id="loginForm"><input id="email" type="email" autocomplete="username" placeholder="CPM имэйл" required>
+<form id="loginForm"><input id="email" type="email" list="mails" autocomplete="username" placeholder="CPM имэйл" required><datalist id="mails"></datalist>
 <input id="password" type="password" autocomplete="current-password" placeholder="Нууц үг" required>
-<button id="loginBtn" style="width:100%;margin-top:8px">Нэвтрэх</button></form></section>
+<button id="loginBtn" style="width:100%;margin-top:8px">Нэвтрэх</button><button type="button" class="ghost hide" id="loginCancel" style="width:100%;margin-top:8px">← Буцах</button></form></section>
 <section id="app" class="hide">
 <div class="card"><div class="row"><h2 class="grow who" id="accName">...</h2><button class="ghost" id="refresh">Шинэчлэх</button></div>
-<p class="mut" id="accMail" style="margin:-4px 0 12px;word-break:break-all"></p>
+<div class="row" style="margin:-4px 0 12px;gap:8px"><p class="mut grow" id="accMail" style="margin:0;word-break:break-all"></p><button class="ghost" id="switchAcc">🔄 Аккаунт</button></div>
 <div class="stats"><div class="stat"><span class="mut">💰 Money</span><b id="sMoney" class="sk">00000</b></div><div class="stat coin"><span class="mut">🪙 Coin <small id="coinCap"></small></span><b id="sCoin" class="sk">00000</b><div class="bar"><i id="coinBar"></i></div></div>
 <div class="stat"><span class="mut">🚗 Машин</span><b id="sCars" class="sk">00000</b></div><div class="stat"><span class="mut">🆔 ID</span><b id="sId" class="sk">00000</b></div></div>
 <p class="mut" id="freeNote"></p></div>

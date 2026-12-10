@@ -336,8 +336,10 @@ def api_login():
     db().x("INSERT INTO users(uid,email,firebase_uid,created_at,last_login) VALUES(%s,%s,%s,%s,%s) "
            "ON CONFLICT(uid) DO UPDATE SET email=excluded.email,last_login=excluded.last_login",
            (uid, email, fuid, now, now))
+    linked = [x for x in (session.get("linked") or []) if str(x) != str(uid)]
     session.clear()
     session["uid"] = uid
+    session["linked"] = ([uid] + linked)[:5]
     session.permanent = True
     db().audit(uid, "login", email)
     return jsonify(ok=True)
@@ -345,8 +347,38 @@ def api_login():
 
 @app.post("/api/logout")
 def api_logout():
-    session.pop("uid", None)
+    session.clear()
     return jsonify(ok=True)
+
+
+def linked_accounts():
+    """Accounts this browser session has logged into with a password (max 5)."""
+    out = []
+    for x in session.get("linked") or []:
+        r = db().q1("SELECT uid,email,name,banned FROM users WHERE uid=%s", (x,))
+        if r and not r["banned"]:
+            out.append(r)
+    return out
+
+
+@app.get("/api/accounts")
+@login_required
+def api_accounts(u):
+    cur = str(u["uid"])
+    return jsonify(accounts=[{"uid": str(r["uid"]), "email": r["email"], "name": r.get("name") or "",
+                              "current": str(r["uid"]) == cur} for r in linked_accounts()])
+
+
+@app.post("/api/switch")
+@login_required
+def api_switch(u):
+    target = str((request.get_json(silent=True) or {}).get("uid", ""))
+    for r in linked_accounts():
+        if str(r["uid"]) == target:
+            session["uid"] = r["uid"]
+            session.permanent = True
+            return jsonify(ok=True)
+    return jerr("Энэ аккаунт нэвтэрсэн жагсаалтад алга. Дахин нэвтэрнэ үү.", 404)
 
 
 @app.get("/api/me")
