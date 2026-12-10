@@ -18,9 +18,10 @@ STYLE = r"""
 --acc:#059669;--acc-ink:#fff;--acc2:#b45309;--bad:#dc2626;--glow:rgba(5,150,105,.10);--shadow:0 10px 30px -16px rgba(15,23,41,.25)}}
 *{box-sizing:border-box}html,body{margin:0}
 body{background:radial-gradient(900px 420px at 50% -140px,var(--glow),transparent) no-repeat,var(--bg);color:var(--tx);
-font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;padding:0 16px 72px;min-height:100vh;
+font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;padding:0 max(16px,env(safe-area-inset-right)) calc(72px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));min-height:100vh;min-height:100dvh;
 -webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums}
 main{max-width:760px;margin:0 auto}
+#login{max-width:460px;margin:8vh auto 0}
 header{display:flex;justify-content:space-between;align-items:center;padding:20px 0 8px}
 .brand{display:flex;align-items:center;gap:10px;font-weight:800;letter-spacing:.6px}
 .brand i{width:30px;height:30px;border-radius:9px;background:linear-gradient(135deg,var(--acc),#38bdf8);display:grid;place-items:center;
@@ -64,20 +65,42 @@ transition:transform .15s,border-color .15s}
 .pack.best{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc) inset}
 .pack b{font-size:20px;display:block}
 .pack .price{color:var(--acc);font-weight:700;margin:4px 0 10px}
-.pack button{width:100%;padding:12px 6px;font-size:15px;white-space:nowrap}
+.pack{display:flex;flex-direction:column}.pack button{margin-top:auto;width:100%;padding:12px 6px;font-size:15px;white-space:nowrap}
 .tag{display:inline-block;font-size:12px;padding:2px 8px;border-radius:99px;background:var(--line);color:var(--mut);margin-left:6px;vertical-align:middle}
 .tag.hot{background:var(--acc);color:var(--acc-ink);margin:0 0 6px;display:inline-block}
 .svc{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
 .svc:last-child{border:0}
 .form{padding:2px 0 12px}.form button{width:100%;margin-top:6px}
-.toast{position:fixed;left:16px;right:16px;bottom:16px;max-width:728px;margin:auto;background:var(--card);border:1px solid var(--line);
+.toast{position:fixed;left:16px;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));max-width:728px;margin:auto;background:var(--card);border:1px solid var(--line);
 border-left:4px solid var(--acc);border-radius:12px;padding:14px;z-index:9;white-space:pre-line;box-shadow:var(--shadow);animation:up .2s ease-out}
 @keyframes up{from{transform:translateY(12px);opacity:0}}
 .toast.bad{border-left-color:var(--bad)}.banner{border-left:4px solid var(--acc2)}
 table{width:100%;border-collapse:collapse;font-size:14px}
 td,th{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);word-break:break-word}
 .hide{display:none!important}
-.admin main{max-width:1000px}
+header{position:sticky;top:0;z-index:5;margin:0 -16px;padding:14px 16px;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+background:color-mix(in srgb,var(--bg) 78%,transparent)}
+.hero{display:grid;gap:8px;margin:14px 0 4px}.hero li{list-style:none;color:var(--mut);font-size:14px}
+.hero{padding:0}.hero li::before{content:"";}
+.sk-line{height:16px;margin:10px 0;border-radius:8px}.sk-line.s{width:55%}.sk-box{height:78px;border-radius:12px;margin:8px 0}
+.stat.coin b{background:linear-gradient(90deg,var(--acc),#38bdf8);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+.stat.coin b.sk{-webkit-text-fill-color:transparent}
+.ico{display:inline-grid;place-items:center;width:34px;height:34px;border-radius:10px;background:var(--card2);border:1px solid var(--line);margin-right:10px;font-size:17px;vertical-align:middle}
+.svc .lbl{display:flex;align-items:center;flex-wrap:wrap;gap:2px;min-width:0}
+.pack .ci{font-size:22px;display:block;margin-bottom:4px}
+.admin main{max-width:1100px}
+@media (min-width:700px){body{padding-top:8px}h1{font-size:30px}.card{padding:22px}#svcs{display:grid;grid-template-columns:1fr 1fr;column-gap:28px}
+#svcs>div:nth-last-child(2):nth-child(odd) .svc{border-bottom:0}}
+@media (min-width:960px){header{margin:0;padding:14px 0;background:transparent;backdrop-filter:none}main{max-width:1120px}
+#app{display:grid;grid-template-columns:330px minmax(0,1fr);gap:0 20px;align-items:start}
+#app>.card:first-child .stats{grid-template-columns:1fr}
+#app>.card:first-child{grid-column:1;grid-row:1/span 6;position:sticky;top:16px;margin-top:0}
+#app>:not(:first-child){grid-column:2}#app>.tabs{margin-top:0}
+.admin #panel{display:grid;grid-template-columns:1fr 1fr;gap:0 16px;align-items:start}.admin #panel>.card:nth-child(n+4){grid-column:1/-1}}
+@media (min-width:1400px){main{max-width:1240px}}
+@media (pointer:coarse){button,input{min-height:44px}.tabs button{min-height:44px}}
+@media (max-width:420px){.tabs button{font-size:13px;padding:10px 2px;white-space:nowrap}}
+@media (max-width:360px){body{font-size:15px}.stat b{font-size:17px}.card{padding:14px}}
 @media (max-width:420px){.stats{grid-template-columns:1fr 1fr}h1{font-size:22px}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 """
@@ -94,25 +117,28 @@ async function api(path,body){
  if(!r.ok){const e=new Error(j.error||('Алдаа '+r.status));e.status=r.status;e.data=j;throw e}return j}
 let toastT;function toast(msg,bad){const t=$('#toast');t.replaceChildren(el('div',{class:'toast'+(bad?' bad':''),role:'status'},msg));clearTimeout(toastT);toastT=setTimeout(()=>t.replaceChildren(),7000)}
 async function busyBtn(btn,fn){if(btn){btn.classList.add('busy');btn.disabled=true}try{return await fn()}finally{if(btn){btn.classList.remove('busy');btn.disabled=false}}}
-let me=null,busy=false;
+let me=null,busy=false,haveAcc=false;
+const cget=k=>{try{return JSON.parse(localStorage.getItem('arhat_'+k))}catch(e){return null}};
+const cset=(k,v)=>{try{v==null?localStorage.removeItem('arhat_'+k):localStorage.setItem('arhat_'+k,JSON.stringify(v))}catch(e){}};
+const ICO={w16:'🏎️',horns:'📯',fuel:'⛽',damage:'🛡️',smoke:'💨',rank:'👑',fix:'🛠️',animations:'🎬',wheels:'🛞',houses:'🏠',levels:'🏁',ultimate:'⚡',change_id:'🆔',money:'💰',coin:'🪙',change_email:'✉️',change_pass:'🔑'};
 const STATS=['#sMoney','#sCoin','#sCars','#sId'];
 function skeleton(on){STATS.forEach(s=>{const n=$(s);n.classList.toggle('sk',on);if(on)n.textContent='00000'})}
-function show(which){$('#login').classList.toggle('hide',which!=='login');$('#app').classList.toggle('hide',which!=='app');$('#logout').classList.toggle('hide',which!=='app')}
-async function loadMe(){me=await api('/api/me');if(!me.logged_in){show('login');return false}show('app');renderAll();return true}
-function applyAccount(a){skeleton(false);$('#accName').textContent=a.name||me.email;$('#sMoney').textContent=fmt(a.money);$('#sCoin').textContent=fmt(a.coin);$('#sCars').textContent=fmt(a.cars);$('#sId').textContent=a.local_id||'-'}
-async function loadAccount(force,pending){skeleton(true);try{applyAccount(await(pending||api('/api/account'+(force?'?fresh=1':''))))}catch(e){skeleton(false);STATS.forEach(s=>$(s).textContent='-');if(e.status===401){show('login')}else toast(e.message,true)}}
+function show(which){$('#boot').classList.add('hide');if(which==='login'){cset('me',null);cset('acc',null)}$('#login').classList.toggle('hide',which!=='login');$('#app').classList.toggle('hide',which!=='app');$('#logout').classList.toggle('hide',which!=='app')}
+async function loadMe(){me=await api('/api/me');if(!me.logged_in){show('login');return false}cset('me',me);show('app');renderAll();return true}
+function applyAccount(a){haveAcc=true;cset('acc',a);skeleton(false);$('#accName').textContent=a.name||me.email;$('#sMoney').textContent=fmt(a.money);$('#sCoin').textContent=fmt(a.coin);$('#sCars').textContent=fmt(a.cars);$('#sId').textContent=a.local_id||'-'}
+async function loadAccount(force,pending){if(!haveAcc)skeleton(true);try{applyAccount(await(pending||api('/api/account'+(force?'?fresh=1':''))))}catch(e){skeleton(false);if(!haveAcc)STATS.forEach(s=>$(s).textContent='-');if(e.status===401){show('login')}else toast(e.message,true)}}
 function renderAll(){
  $('#freeNote').textContent=me.free?'✅ Key/админ эрхтэй: бүх үйлчилгээ үнэгүй.':'';
  let best=null;me.packs.forEach(p=>{const r=p.coins/p.price;if(!best||r>best.r)best={r,id:p.id}});
  $('#packs').replaceChildren(...me.packs.map(p=>el('div',{class:'pack'+(p.id===best.id&&me.packs.length>2?' best':'')},
   p.id===best.id&&me.packs.length>2?el('span',{class:'tag hot'},'🔥 Хамгийн хямд'):null,
-  el('b',{},fmt(p.coins)+' coin'),p.money?el('div',{class:'mut'},'+ '+fmt(p.money)+' money'):null,el('div',{class:'price'},fmt(p.price)+' ₮'),
+  el('span',{class:'ci'},'🪙'),el('b',{},fmt(p.coins)+' coin'),p.money?el('div',{class:'mut'},'+ '+fmt(p.money)+' money'):null,el('div',{class:'price'},fmt(p.price)+' ₮'),
   el('button',{onclick:e=>buyPack(p,e.currentTarget)},'Худалдан авах'))));
  $('#svcs').replaceChildren(...me.services.map(s=>{
   const cr=me.credits[s.id]||0;const f=el('div',{class:'form hide'});const inputs={};
   s.fields.forEach(fl=>{const i=el('input',{type:fl.type==='number'?'text':fl.type,placeholder:fl.label,autocomplete:'off','aria-label':fl.label});if(fl.type==='number')i.setAttribute('inputmode','numeric');inputs[fl.name]=i;f.append(i)});
   if(s.fields.length)f.append(el('button',{onclick:e=>runSvc(s,inputs,e.currentTarget)},'Ажиллуулах'));
-  const label=el('div',{},s.label,el('span',{class:'tag'},s.price>0?fmt(s.price)+' ₮':'үнэгүй'),cr?el('span',{class:'tag'},'эрх: '+cr):null);
+  const label=el('div',{class:'lbl'},el('span',{class:'ico'},ICO[s.id]||'⚙️'),s.label,el('span',{class:'tag'},s.price>0?fmt(s.price)+' ₮':'үнэгүй'),cr?el('span',{class:'tag'},'эрх: '+cr):null);
   const act=s.fields.length?el('button',{class:'ghost',onclick:()=>f.classList.toggle('hide')},'Нээх'):el('button',{onclick:e=>runSvc(s,{},e.currentTarget)},'Ажиллуулах');
   return el('div',{},el('div',{class:'svc'},label,act),f)}));
 }
@@ -135,12 +161,14 @@ async function track(oid){
 $('#loginForm').addEventListener('submit',async e=>{e.preventDefault();const b=$('#loginBtn');
  try{await busyBtn(b,async()=>{await api('/api/login',{email:$('#email').value.trim(),password:$('#password').value});$('#password').value='';
   const acc=api('/api/account');acc.catch(()=>{});await loadMe();loadAccount(false,acc);const q=new URLSearchParams(location.search).get('order');if(q)track(q)})}catch(e){toast(e.message,true)}});
-$('#logout').addEventListener('click',async()=>{await api('/api/logout',{});me=null;show('login')});
+$('#logout').addEventListener('click',async()=>{try{await api('/api/logout',{})}catch(e){}me=null;haveAcc=false;show('login')});
 $('#refresh').addEventListener('click',e=>busyBtn(e.currentTarget,()=>loadAccount(true)));
 $('#keyBtn').addEventListener('click',e=>busyBtn(e.currentTarget,async()=>{try{await api('/api/redeem',{key:$('#keyIn').value});$('#keyIn').value='';await loadMe();toast('✅ Key идэвхжлээ. Бүх үйлчилгээ үнэгүй.')}catch(x){toast(x.message,true)}}));
 document.querySelectorAll('.tabs button').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.tabs button').forEach(x=>{x.classList.toggle('on',x===b);x.setAttribute('aria-selected',x===b)});['coin','svc','key'].forEach(t=>$('#tab-'+t).classList.toggle('hide',t!==b.dataset.t))}));
 (async()=>{
  // /api/me and /api/account are requested in parallel: the slow CPM lookup no longer waits for the first round trip.
+ const c=cget('me'),ca=cget('acc');
+ if(c&&c.logged_in){me=c;show('app');renderAll();if(ca)applyAccount(ca)}  // instant paint from last visit, revalidated below
  const acc=api('/api/account');acc.catch(()=>{});
  let ok=false;try{ok=await loadMe()}catch(e){show('login');toast(e.message,true)}
  if(ok){loadAccount(false,acc);const q=new URLSearchParams(location.search).get('order');if(q)track(q)}
@@ -197,25 +225,27 @@ _FAVICON = ("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBo
             "fill='%2304120c'%3EA%3C/text%3E%3C/svg%3E")
 
 
-def _head(title):
+def _head(title, preload=''):
     return ('<!doctype html><html lang="mn"><head><meta charset="utf-8">'
             '<meta name="viewport" content="width=device-width,initial-scale=1">'
             '<meta name="color-scheme" content="dark light"><meta name="theme-color" content="#0a0d13">'
             '<title>%s</title><link rel="icon" href="%s">'
-            '<link rel="stylesheet" href="%s"></head>' % (title, _FAVICON, CSS_URL))
+            '<link rel="stylesheet" href="%s">%s</head>' % (title, _FAVICON, CSS_URL, preload))
 
 
-INDEX_HTML = _head("ARHAT CPM") + r"""<body><main>
+INDEX_HTML = _head("ARHAT CPM", '<link rel="preload" href="%s" as="script">' % APP_JS_URL) + r"""<body><main>
 <header><div class="brand"><i>A</i><div>ARHAT <span>CPM</span></div></div><button id="logout" class="ghost hide">Гарах</button></header>
 <div id="banner"></div>
+<section id="boot" class="card" aria-hidden="true"><div class="sk sk-line"></div><div class="sk sk-line s"></div><div class="sk sk-box"></div></section>
 <section id="login" class="card hide"><h1>CPM аккаунтаараа нэвтэрнэ үү</h1>
 <p class="mut">Таны CPM имэйл болон нууц үгийг зөвхөн таны аккаунт дээр үйлчилгээ үзүүлэхэд ашиглана. Нууц үг шифрлэгдэж хадгалагдана.</p>
+<ul class="hero"><li>⚡ Хурдан, автомат үйлчилгээ</li><li>🔒 Нууц үг шифрлэгдэж хадгалагдана</li><li>🪙 Төлбөр ормогц coin автоматаар нэмэгдэнэ</li></ul>
 <form id="loginForm"><input id="email" type="email" autocomplete="username" placeholder="CPM имэйл" required>
 <input id="password" type="password" autocomplete="current-password" placeholder="Нууц үг" required>
 <button id="loginBtn" style="width:100%;margin-top:8px">Нэвтрэх</button></form></section>
 <section id="app" class="hide">
 <div class="card"><div class="row"><h2 class="grow" id="accName">...</h2><button class="ghost" id="refresh">Шинэчлэх</button></div>
-<div class="stats"><div class="stat"><span class="mut">💰 Money</span><b id="sMoney" class="sk">00000</b></div><div class="stat"><span class="mut">🪙 Coin</span><b id="sCoin" class="sk">00000</b></div>
+<div class="stats"><div class="stat"><span class="mut">💰 Money</span><b id="sMoney" class="sk">00000</b></div><div class="stat coin"><span class="mut">🪙 Coin</span><b id="sCoin" class="sk">00000</b></div>
 <div class="stat"><span class="mut">🚗 Машин</span><b id="sCars" class="sk">00000</b></div><div class="stat"><span class="mut">🆔 ID</span><b id="sId" class="sk">00000</b></div></div>
 <p class="mut" id="freeNote"></p></div>
 <div class="tabs" role="tablist"><button role="tab" aria-selected="true" data-t="coin" class="on">🪙 Coin багц</button><button role="tab" aria-selected="false" data-t="svc">⚙️ Үйлчилгээ</button><button role="tab" aria-selected="false" data-t="key">🔑 Key</button></div>
@@ -226,7 +256,7 @@ INDEX_HTML = _head("ARHAT CPM") + r"""<body><main>
 </section><div id="toast"></div></main>
 <script src="%APPJS%" defer></script></body></html>""".replace("%APPJS%", APP_JS_URL)
 
-ADMIN_HTML = _head("ARHAT CPM Admin").replace("<body>", "") + r"""<body class="admin"><main>
+ADMIN_HTML = _head("ARHAT CPM Admin", '<link rel="preload" href="%s" as="script">' % ADMIN_JS_URL).replace("<body>", "") + r"""<body class="admin"><main>
 <header><div class="brand"><i>A</i><div>ARHAT <span>Admin</span></div></div><button id="logout" class="ghost hide">Гарах</button></header>
 <section id="login" class="card hide"><h2>Админ нэвтрэх</h2><form id="lf"><input id="pw" type="password" placeholder="Админ нууц үг" autocomplete="current-password" required><button style="width:100%">Нэвтрэх</button></form></section>
 <section id="panel" class="hide">

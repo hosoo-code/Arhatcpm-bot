@@ -181,7 +181,7 @@ class DB:
 
     def _schema_current(self):
         try:
-            r = self.q1("SELECT v FROM settings WHERE k='schema_v'")
+            r = self.q1("SELECT v FROM schema_meta WHERE k='schema_v'")
             return bool(r) and r["v"] == SCHEMA_VERSION
         except Exception:
             return False
@@ -192,6 +192,7 @@ class DB:
         with self.fresh() as c:
             for s in SCHEMA:
                 c.execute(s)
+            c.execute("CREATE TABLE IF NOT EXISTS schema_meta(k TEXT PRIMARY KEY, v TEXT NOT NULL)")
             if not self.is_sqlite:
                 c.execute("ALTER TABLE access_keys ADD COLUMN IF NOT EXISTS used_at BIGINT")
                 c.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS free INTEGER NOT NULL DEFAULT 0")
@@ -236,9 +237,15 @@ class DB:
                     c.execute("INSERT INTO coin_packs(id,sort,price,coins,money,active) VALUES(%s,%s,%s,%s,%s,1) "
                               "ON CONFLICT(id) DO NOTHING", (pid, sort, price, coins, money))
             for ix in INDEXES:
-                c.execute(ix)
-            c.execute("INSERT INTO settings(k,v) VALUES('schema_v',%s) ON CONFLICT(k) DO UPDATE SET v=excluded.v",
-                      (SCHEMA_VERSION,))
+                try:  # an old table with a different layout must never break startup
+                    c.execute(ix)
+                except Exception:
+                    pass
+            try:
+                c.execute("INSERT INTO schema_meta(k,v) VALUES('schema_v',%s) ON CONFLICT(k) DO UPDATE SET v=excluded.v",
+                          (SCHEMA_VERSION,))
+            except Exception:
+                pass
 
     def audit(self, uid, action, detail=""):
         try:
