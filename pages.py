@@ -88,6 +88,49 @@ background:color-mix(in srgb,var(--bg) 78%,transparent)}
 .ico{display:inline-grid;place-items:center;width:34px;height:34px;border-radius:10px;background:var(--card2);border:1px solid var(--line);margin-right:10px;font-size:17px;vertical-align:middle}
 .svc .lbl{display:flex;align-items:center;flex-wrap:wrap;gap:2px;min-width:0}
 .pack .ci{font-size:22px;display:block;margin-bottom:4px}
+body::before{content:"";position:fixed;inset:-20%;z-index:-1;pointer-events:none;
+background:radial-gradient(420px 420px at 15% 20%,rgba(56,189,248,.10),transparent 70%),radial-gradient(480px 480px at 85% 70%,var(--glow),transparent 70%);animation:drift 18s ease-in-out infinite alternate}
+@keyframes drift{to{transform:translate(3%,4%) scale(1.06)}}
+@keyframes fade{from{opacity:0;transform:translateY(6px)}}
+#tab-coin,#tab-svc,#tab-key{animation:fade .28s ease-out}
+#login{display:grid;gap:8px 32px;padding:24px}
+.lg-h h1{background:linear-gradient(90deg,var(--tx),var(--acc));-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+.hero li{display:flex;gap:10px;align-items:center;padding:8px 12px;border-radius:12px;background:var(--card2);border:1px solid var(--line)}
+.av{display:inline-grid;place-items:center;width:38px;height:38px;border-radius:50%;background:linear-gradient(135deg,var(--acc),#38bdf8);color:var(--acc-ink);font-weight:800;margin-right:10px;vertical-align:middle;flex:none}
+.who{display:flex;align-items:center;min-width:0}.who span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bar{height:6px;border-radius:99px;background:var(--line);margin-top:8px;overflow:hidden}.bar i{display:block;height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,var(--acc),#38bdf8);transition:width .8s cubic-bezier(.2,.8,.2,1)}
+.gh{font-size:12px;text-transform:uppercase;letter-spacing:.8px;color:var(--mut);margin:18px 0 2px;font-weight:700}.gh:first-child{margin-top:4px}
+.search{margin:0 0 6px}
+.pack{padding:16px;gap:2px}.pack .top{display:flex;align-items:center;gap:10px}.pack .coinic{width:44px;height:44px;border-radius:14px;display:grid;place-items:center;font-size:24px;background:linear-gradient(135deg,rgba(251,191,36,.25),rgba(251,191,36,.05));border:1px solid rgba(251,191,36,.35);flex:none}
+.pack .bonus{display:inline-block;margin:6px 0 0;font-size:12px;font-weight:700;padding:3px 9px;border-radius:99px;background:rgba(56,189,248,.15);color:#38bdf8;align-self:flex-start}
+.pack .price{font-size:22px;color:var(--tx);margin:10px 0 0}.pack .per{font-size:12px;color:var(--mut);margin:0 0 12px}
+.pack.best{background:linear-gradient(180deg,var(--glow),var(--card2) 60%)}
+.pack .top b{font-size:18px;line-height:1.2}
+@media (min-width:700px){.grid{grid-template-columns:repeat(auto-fill,minmax(200px,1fr))}}
+.foot{text-align:center;color:var(--mut);font-size:13px;margin:28px 0 0}
+@media (min-width:860px){#login{grid-template-columns:1.1fr .9fr;max-width:900px;padding:32px;align-items:center}.lg-h h1{font-size:34px}#loginForm{background:var(--card2);border:1px solid var(--line);border-radius:14px;padding:18px}}
+.kpis{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin:14px 0}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px;box-shadow:var(--shadow);min-width:0}
+.kpi span{color:var(--mut);font-size:13px}.kpi b{display:block;font-size:22px;margin-top:2px;overflow:hidden;text-overflow:ellipsis}
+.kpi.alert{border-color:var(--acc2)}.kpi.alert b{color:var(--acc2)}
+.atabs{display:flex;gap:4px;overflow-x:auto;padding:4px;background:var(--card);border:1px solid var(--line);border-radius:14px;scrollbar-width:none}
+.atabs::-webkit-scrollbar{display:none}.atabs button{flex:0 0 auto;background:transparent;color:var(--mut);padding:10px 14px;font-size:14px;white-space:nowrap}
+.atabs button.on{background:var(--acc);color:var(--acc-ink)}.atabs button i{font-style:normal;background:var(--acc2);color:#1a1100;border-radius:99px;padding:0 7px;margin-left:6px;font-size:12px}
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}.toolbar input,.toolbar select{margin:0;flex:1;min-width:140px}
+.badge{display:inline-block;font-size:12px;font-weight:700;padding:2px 9px;border-radius:99px;background:var(--line);color:var(--mut);white-space:nowrap}
+.badge.ok{background:rgba(52,211,153,.16);color:var(--acc)}.badge.wait{background:rgba(251,191,36,.16);color:var(--acc2)}.badge.err{background:rgba(248,113,113,.16);color:var(--bad)}
+.sm{padding:6px 10px;font-size:13px;border-radius:9px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}
+.mini{background:var(--card2);border:1px solid var(--line);border-radius:14px;padding:12px}.mini label{display:block;font-size:12px;color:var(--mut);margin-top:6px}.mini input{margin:2px 0}
+.mini .row{margin-top:8px;justify-content:space-between}
+.pr{display:flex;gap:8px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}.pr:last-child{border:0}.pr .nm{flex:1;min-width:0}.pr input{width:120px;margin:0}
+.keybox{white-space:pre-wrap;word-break:break-all;background:var(--card2);border:1px dashed var(--line);border-radius:12px;padding:10px;margin:10px 0;font:13px ui-monospace,Menlo,monospace}
+.tw{overflow:auto;border:1px solid var(--line);border-radius:12px}.tw table{min-width:560px}.tw th{position:sticky;top:0;background:var(--card2);font-size:12px;color:var(--mut);text-transform:uppercase;letter-spacing:.4px}
+.empty{padding:22px;text-align:center;color:var(--mut)}
+@media (min-width:700px){.kpis{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}}
+.kpi:last-child:nth-child(odd){grid-column:1/-1}
+@media (min-width:700px){.kpi:last-child:nth-child(odd){grid-column:auto}}
+@media (max-width:480px){#refresh{font-size:0;padding:8px 12px}#refresh::before{content:"⟳";font-size:16px}}
 .admin main{max-width:1100px}
 @media (min-width:700px){body{padding-top:8px}h1{font-size:30px}.card{padding:22px}#svcs{display:grid;grid-template-columns:1fr 1fr;column-gap:28px}
 #svcs>div:nth-last-child(2):nth-child(odd) .svc{border-bottom:0}}
@@ -96,7 +139,7 @@ background:color-mix(in srgb,var(--bg) 78%,transparent)}
 #app>.card:first-child .stats{grid-template-columns:1fr}
 #app>.card:first-child{grid-column:1;grid-row:1/span 6;position:sticky;top:16px;margin-top:0}
 #app>:not(:first-child){grid-column:2}#app>.tabs{margin-top:0}
-.admin #panel{display:grid;grid-template-columns:1fr 1fr;gap:0 16px;align-items:start}.admin #panel>.card:nth-child(n+4){grid-column:1/-1}}
+}
 @media (min-width:1400px){main{max-width:1240px}}
 @media (pointer:coarse){button,input{min-height:44px}.tabs button{min-height:44px}}
 @media (max-width:420px){.tabs button{font-size:13px;padding:10px 2px;white-space:nowrap}}
@@ -125,23 +168,39 @@ const STATS=['#sMoney','#sCoin','#sCars','#sId'];
 function skeleton(on){STATS.forEach(s=>{const n=$(s);n.classList.toggle('sk',on);if(on)n.textContent='00000'})}
 function show(which){$('#boot').classList.add('hide');if(which==='login'){cset('me',null);cset('acc',null)}$('#login').classList.toggle('hide',which!=='login');$('#app').classList.toggle('hide',which!=='app');$('#logout').classList.toggle('hide',which!=='app')}
 async function loadMe(){me=await api('/api/me');if(!me.logged_in){show('login');return false}cset('me',me);show('app');renderAll();return true}
-function applyAccount(a){haveAcc=true;cset('acc',a);skeleton(false);$('#accName').textContent=a.name||me.email;$('#sMoney').textContent=fmt(a.money);$('#sCoin').textContent=fmt(a.coin);$('#sCars').textContent=fmt(a.cars);$('#sId').textContent=a.local_id||'-'}
+const RM=matchMedia('(prefers-reduced-motion:reduce)').matches;
+function countTo(node,n){n=Number(n)||0;if(RM||n<2){node.textContent=fmt(n);return}const t0=performance.now(),D=600;(function f(t){const k=Math.min(1,(t-t0)/D);node.textContent=fmt(Math.round(n*(1-Math.pow(1-k,3))));if(k<1)requestAnimationFrame(f)})(t0)}
+const MAXCOIN=500000;
+function applyAccount(a){haveAcc=true;cset('acc',a);skeleton(false);const nm=a.name||me.email||'';
+ $('#accName').replaceChildren(el('span',{class:'av'},(nm[0]||'A').toUpperCase()),el('span',{},nm));
+ countTo($('#sMoney'),a.money);countTo($('#sCoin'),a.coin);countTo($('#sCars'),a.cars);$('#sId').textContent=a.local_id||'-';
+ $('#coinBar').style.width=Math.min(100,(a.coin||0)/MAXCOIN*100)+'%';$('#coinCap').textContent='/ '+fmt(MAXCOIN)}
 async function loadAccount(force,pending){if(!haveAcc)skeleton(true);try{applyAccount(await(pending||api('/api/account'+(force?'?fresh=1':''))))}catch(e){skeleton(false);if(!haveAcc)STATS.forEach(s=>$(s).textContent='-');if(e.status===401){show('login')}else toast(e.message,true)}}
+const GROUPS=[['🚗 Машин & тоног төхөөрөмж',['w16','horns','smoke','animations','wheels','houses','levels','ultimate']],['🎮 Тоглоомын тохиргоо',['fuel','damage','rank','fix']],['💰 Мөнгө & Coin',['money','coin']],['👤 Аккаунт',['change_id','change_email','change_pass']]];
+function renderPacks(){
+ let best=null;me.packs.forEach(p=>{const r=p.coins/p.price;if(!best||r>best.r)best={r,id:p.id}});const hot=me.packs.length>2;
+ $('#packs').replaceChildren(...me.packs.map(p=>el('div',{class:'pack'+(hot&&p.id===best.id?' best':'')},
+  hot&&p.id===best.id?el('span',{class:'tag hot'},'🔥 Хамгийн хямд'):null,
+  el('div',{class:'top'},el('div',{class:'coinic'},'🪙'),el('b',{},fmt(p.coins)+' coin')),
+  p.money?el('span',{class:'bonus'},'+ '+fmt(p.money)+' money'):null,
+  el('div',{class:'price'},fmt(p.price)+' ₮'),el('div',{class:'per'},'≈ '+fmt(Math.round(p.price/p.coins*1000))+' ₮ / 1,000 coin'),
+  el('button',{onclick:e=>buyPack(p,e.currentTarget)},'Худалдан авах'))))}
+function svcRow(s){
+ const cr=me.credits[s.id]||0;const f=el('div',{class:'form hide'});const inputs={};
+ s.fields.forEach(fl=>{const i=el('input',{type:fl.type==='number'?'text':fl.type,placeholder:fl.label,autocomplete:'off','aria-label':fl.label});if(fl.type==='number')i.setAttribute('inputmode','numeric');inputs[fl.name]=i;f.append(i)});
+ if(s.fields.length)f.append(el('button',{onclick:e=>runSvc(s,inputs,e.currentTarget)},'Ажиллуулах'));
+ const label=el('div',{class:'lbl'},el('span',{class:'ico'},ICO[s.id]||'⚙️'),s.label,el('span',{class:'tag'},s.price>0?fmt(s.price)+' ₮':'үнэгүй'),cr?el('span',{class:'tag'},'эрх: '+cr):null);
+ const act=s.fields.length?el('button',{class:'ghost',onclick:()=>f.classList.toggle('hide')},'Нээх'):el('button',{onclick:e=>runSvc(s,{},e.currentTarget)},'Ажиллуулах');
+ return el('div',{},el('div',{class:'svc'},label,act),f)}
+function renderSvcs(){
+ const q=($('#svcQ').value||'').trim().toLowerCase();const by={};me.services.forEach(s=>by[s.id]=s);const used=new Set();const out=[];
+ function push(title,list){list=list.filter(s=>!q||s.label.toLowerCase().includes(q));if(list.length)out.push(el('div',{class:'gh'},title),...list.map(svcRow))}
+ GROUPS.forEach(([title,ids])=>{const list=ids.map(i=>by[i]).filter(Boolean);list.forEach(s=>used.add(s.id));push(title,list)});
+ push('⚙️ Бусад',me.services.filter(s=>!used.has(s.id)));
+ $('#svcs').replaceChildren(...(out.length?out:[el('div',{class:'empty'},'Үйлчилгээ олдсонгүй')]))}
 function renderAll(){
  $('#freeNote').textContent=me.free?'✅ Key/админ эрхтэй: бүх үйлчилгээ үнэгүй.':'';
- let best=null;me.packs.forEach(p=>{const r=p.coins/p.price;if(!best||r>best.r)best={r,id:p.id}});
- $('#packs').replaceChildren(...me.packs.map(p=>el('div',{class:'pack'+(p.id===best.id&&me.packs.length>2?' best':'')},
-  p.id===best.id&&me.packs.length>2?el('span',{class:'tag hot'},'🔥 Хамгийн хямд'):null,
-  el('span',{class:'ci'},'🪙'),el('b',{},fmt(p.coins)+' coin'),p.money?el('div',{class:'mut'},'+ '+fmt(p.money)+' money'):null,el('div',{class:'price'},fmt(p.price)+' ₮'),
-  el('button',{onclick:e=>buyPack(p,e.currentTarget)},'Худалдан авах'))));
- $('#svcs').replaceChildren(...me.services.map(s=>{
-  const cr=me.credits[s.id]||0;const f=el('div',{class:'form hide'});const inputs={};
-  s.fields.forEach(fl=>{const i=el('input',{type:fl.type==='number'?'text':fl.type,placeholder:fl.label,autocomplete:'off','aria-label':fl.label});if(fl.type==='number')i.setAttribute('inputmode','numeric');inputs[fl.name]=i;f.append(i)});
-  if(s.fields.length)f.append(el('button',{onclick:e=>runSvc(s,inputs,e.currentTarget)},'Ажиллуулах'));
-  const label=el('div',{class:'lbl'},el('span',{class:'ico'},ICO[s.id]||'⚙️'),s.label,el('span',{class:'tag'},s.price>0?fmt(s.price)+' ₮':'үнэгүй'),cr?el('span',{class:'tag'},'эрх: '+cr):null);
-  const act=s.fields.length?el('button',{class:'ghost',onclick:()=>f.classList.toggle('hide')},'Нээх'):el('button',{onclick:e=>runSvc(s,{},e.currentTarget)},'Ажиллуулах');
-  return el('div',{},el('div',{class:'svc'},label,act),f)}));
-}
+ renderPacks();renderSvcs()}
 async function buyPack(p,btn){if(busy)return;busy=true;try{await busyBtn(btn,async()=>{const r=await api('/api/coin/buy',{pack:p.id});location.href=r.url})}catch(e){toast(e.message,true);busy=false}}
 async function runSvc(s,inputs,btn){if(busy)return;const params={};for(const k in inputs)params[k]=inputs[k].value;
  busy=true;try{await busyBtn(btn,async()=>{const r=await api('/api/service/run',{service:s.id,params});me.credits=r.credits;renderAll();toast((r.ok?'✅ ':'❌ ')+(r.message||(r.ok?'Амжилттай':'Амжилтгүй'))+(r.refunded?'\nТөлсөн эрх буцаан олгогдлоо.':''),!r.ok);loadAccount()})}
@@ -162,6 +221,7 @@ $('#loginForm').addEventListener('submit',async e=>{e.preventDefault();const b=$
  try{await busyBtn(b,async()=>{await api('/api/login',{email:$('#email').value.trim(),password:$('#password').value});$('#password').value='';
   const acc=api('/api/account');acc.catch(()=>{});await loadMe();loadAccount(false,acc);const q=new URLSearchParams(location.search).get('order');if(q)track(q)})}catch(e){toast(e.message,true)}});
 $('#logout').addEventListener('click',async()=>{try{await api('/api/logout',{})}catch(e){}me=null;haveAcc=false;show('login')});
+$('#svcQ').addEventListener('input',()=>me&&renderSvcs());
 $('#refresh').addEventListener('click',e=>busyBtn(e.currentTarget,()=>loadAccount(true)));
 $('#keyBtn').addEventListener('click',e=>busyBtn(e.currentTarget,async()=>{try{await api('/api/redeem',{key:$('#keyIn').value});$('#keyIn').value='';await loadMe();toast('✅ Key идэвхжлээ. Бүх үйлчилгээ үнэгүй.')}catch(x){toast(x.message,true)}}));
 document.querySelectorAll('.tabs button').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.tabs button').forEach(x=>{x.classList.toggle('on',x===b);x.setAttribute('aria-selected',x===b)});['coin','svc','key'].forEach(t=>$('#tab-'+t).classList.toggle('hide',t!==b.dataset.t))}));
@@ -179,22 +239,49 @@ ADMIN_JS = r"""
 const $=s=>document.querySelector(s);const fmt=n=>Number(n).toLocaleString('en-US');
 function el(tag,attrs,...kids){const e=document.createElement(tag);for(const k in (attrs||{})){if(k==='class')e.className=attrs[k];else if(k.startsWith('on'))e.addEventListener(k.slice(2),attrs[k]);else e.setAttribute(k,attrs[k]);}for(const c of kids){if(c==null)continue;e.append(c.nodeType?c:document.createTextNode(String(c)));}return e;}
 async function api(path,body){const r=await fetch(path,{method:body===undefined?'GET':'POST',headers:{'Content-Type':'application/json','X-Requested-With':'fetch'},body:body===undefined?undefined:JSON.stringify(body)});let j={};try{j=await r.json()}catch(e){}if(!r.ok){const e=new Error(j.error||('Алдаа '+r.status));e.status=r.status;throw e}return j}
-let tt;function toast(m,bad){const t=$('#toast');t.replaceChildren(el('div',{class:'toast'+(bad?' bad':''),role:'status'},m));clearTimeout(tt);tt=setTimeout(()=>t.replaceChildren(),5000)}
+let tt;function toast(m,bad){const t=$('#toast');t.replaceChildren(el('div',{class:'toast'+(bad?' bad':''),role:'status'},m));clearTimeout(tt);tt=setTimeout(()=>t.replaceChildren(),4000)}
 const dt=t=>t?new Date(t*1000).toLocaleString():'-';
-async function act(fn){try{await fn();await load()}catch(e){toast(e.message,true)}}
-async function load(){let s;try{s=await api('/admin/api/state')}catch(e){if(e.status===401){$('#login').classList.remove('hide');$('#panel').classList.add('hide');$('#logout').classList.add('hide');return}throw e}
- $('#login').classList.add('hide');$('#panel').classList.remove('hide');$('#logout').classList.remove('hide');
- $('#rev').textContent=fmt(s.revenue)+' ₮';$('#paidN').textContent=s.paid_orders;
- $('#prices').replaceChildren(...s.services.map(v=>{const i=el('input',{value:v.price,inputmode:'numeric',style:'width:130px','aria-label':v.label});return el('div',{class:'svc'},el('div',{},v.label),el('div',{class:'row'},i,el('button',{onclick:()=>act(async()=>{await api('/admin/api/prices',{service:v.id,price:Number(i.value)});toast('Хадгалсан')})},'Хадгалах')))}));
- $('#packs').replaceChildren(...s.packs.map(p=>{const a=el('input',{value:p.price,inputmode:'numeric',style:'width:100px'}),b=el('input',{value:p.coins,inputmode:'numeric',style:'width:110px'}),c=el('input',{value:p.money,inputmode:'numeric',style:'width:120px'}),on=el('input',{type:'checkbox',style:'width:auto'});on.checked=!!p.active;
-  return el('div',{class:'svc'},el('div',{class:'row'},a,'₮',b,'coin','+',c,'money',el('label',{},on,' идэвхтэй')),el('button',{onclick:()=>act(async()=>{await api('/admin/api/pack',{id:p.id,price:Number(a.value),coins:Number(b.value),money:Number(c.value),active:on.checked});toast('Хадгалсан')})},'Хадгалах'))}));
- $('#keys').replaceChildren(el('table',{},el('tr',{},el('th',{},'Key'),el('th',{},'Төлөв'),el('th',{},'')),...s.keys.map(k=>el('tr',{},el('td',{},k.access_key),el('td',{},k.used_by?('ашигласан '+dt(k.used_at)):'шинэ'),el('td',{},k.used_by?'':el('button',{class:'ghost',onclick:()=>act(()=>api('/admin/api/keys/delete',{key:k.access_key}))},'Устгах'))))));
- $('#orders').replaceChildren(el('tr',{},...['Огноо','Хэрэглэгч','Төрөл','Дүн','Төлөв',''].map(h=>el('th',{},h))),...s.orders.map(o=>el('tr',{},el('td',{},dt(o.created_at)),el('td',{},o.uid),el('td',{},o.kind+':'+o.item),el('td',{},fmt(o.amount)+' ₮'),el('td',{},o.status+(o.error?(' — '+o.error):'')),el('td',{},o.status==='paid'?el('button',{class:'warn',onclick:()=>act(()=>api('/admin/api/order/retry',{id:o.id}))},'Дахин оролдох'):''))));
- $('#users').replaceChildren(el('tr',{},...['Имэйл','Нэр','Сүүлд','Үнэгүй','Хаасан'].map(h=>el('th',{},h))),...s.users.map(u=>el('tr',{},el('td',{},u.email),el('td',{},u.name||''),el('td',{},dt(u.last_login)),el('td',{},el('button',{class:'ghost',onclick:()=>act(()=>api('/admin/api/user',{uid:u.uid,free:!u.free}))},u.free?'Тийм ✓':'Үгүй')),el('td',{},el('button',{class:'ghost',onclick:()=>act(()=>api('/admin/api/user',{uid:u.uid,banned:!u.banned}))},u.banned?'Хаасан ✓':'Үгүй')))))}
+const TABS=[['prices','💲 Үнэ'],['packs','🪙 Багц'],['keys','🔑 Key'],['orders','🧾 Захиалга'],['users','👥 Хэрэглэгч']];
+let S=null,tab='prices';try{tab=localStorage.getItem('arhat_atab')||tab}catch(e){}
+async function act(fn,btn){if(btn)btn.disabled=true;try{await fn();await load()}catch(e){toast(e.message,true)}finally{if(btn)btn.disabled=false}}
+const badge=st=>el('span',{class:'badge '+({done:'ok',paid:'wait',pending:'',error:'err',mismatch:'err',expired:'err'}[st]||'')},st);
+const empty=t=>el('div',{class:'empty'},t);
+function copy(t){try{navigator.clipboard.writeText(t);toast('Хуулсан')}catch(e){toast('Хуулж чадсангүй',true)}}
+function setTab(t){tab=t;try{localStorage.setItem('arhat_atab',t)}catch(e){}renderTabs()}
+function renderTabs(){
+ $('#atabs').replaceChildren(...TABS.map(([id,l])=>{const n=id==='orders'&&S&&S.stuck?el('i',{},S.stuck):null;return el('button',{class:id===tab?'on':'',role:'tab','aria-selected':id===tab,onclick:()=>setTab(id)},l,n)}));
+ TABS.forEach(([id])=>$('#v-'+id).classList.toggle('hide',id!==tab))}
+function renderKpis(){const k=[['💰 Нийт орлого',fmt(S.revenue)+' ₮'],['📈 Сүүлийн 24ц',fmt(S.revenue_24h)+' ₮'],['👥 Хэрэглэгч',fmt(S.users_total)],['🧾 Төлсөн захиалга',fmt(S.paid_orders)]];
+ if(S.stuck)k.push(['⚠️ Дуусаагүй төлбөр',fmt(S.stuck),1]);else k.push(['⏳ Хүлээгдэж буй',fmt(S.pending)]);
+ $('#kpis').replaceChildren(...k.map(([l,v,a])=>el('div',{class:'kpi'+(a?' alert':'')},el('span',{},l),el('b',{},v))))}
+function renderPrices(){$('#prices').replaceChildren(...S.services.map(v=>{const i=el('input',{value:v.price,inputmode:'numeric','aria-label':v.label});
+ return el('div',{class:'pr'},el('div',{class:'nm'},v.label),i,el('span',{class:'mut'},'₮'),el('button',{class:'sm',onclick:e=>act(async()=>{await api('/admin/api/prices',{service:v.id,price:Number(i.value)});toast('Хадгалсан: '+v.label)},e.currentTarget)},'Хадгалах'))}))}
+function renderPacks(){$('#packs').replaceChildren(...S.packs.map(p=>{const fld=(l,v)=>({l:el('label',{},l),i:el('input',{value:v,inputmode:'numeric'})});
+ const a=fld('Үнэ ₮',p.price),b=fld('Coin',p.coins),c=fld('+Money',p.money);
+ const on=el('input',{type:'checkbox',style:'width:auto;margin:0'});on.checked=!!p.active;
+ return el('div',{class:'mini'},a.l,a.i,b.l,b.i,c.l,c.i,el('div',{class:'row'},el('label',{style:'display:flex;gap:6px;align-items:center;margin:0'},on,'идэвхтэй'),
+  el('button',{class:'sm',onclick:e=>act(async()=>{await api('/admin/api/pack',{id:p.id,price:Number(a.i.value),coins:Number(b.i.value),money:Number(c.i.value),active:on.checked});toast('Хадгалсан')},e.currentTarget)},'Хадгалах')))}))}
+function renderKeys(){$('#keyinfo').textContent='Ашиглаагүй: '+S.keys_free+' · Нийт (сүүлийн 200): '+S.keys.length;
+ $('#keys').replaceChildren(S.keys.length?el('div',{class:'tw'},el('table',{},el('tr',{},...['Key','Төлөв',''].map(h=>el('th',{},h))),...S.keys.map(k=>el('tr',{},el('td',{},k.access_key),
+  el('td',{},k.used_by?el('span',{class:'badge'},'ашигласан '+dt(k.used_at)):el('span',{class:'badge ok'},'шинэ')),
+  el('td',{},el('button',{class:'ghost sm',onclick:()=>copy(k.access_key)},'Хуулах'),' ',k.used_by?'':el('button',{class:'ghost sm',onclick:e=>{if(confirm('Энэ key-г устгах уу?\n'+k.access_key))act(()=>api('/admin/api/keys/delete',{key:k.access_key}),e.currentTarget)}},'Устгах')))))):empty('Key алга'))}
+function renderOrders(){const q=$('#oq').value.trim().toLowerCase(),st=$('#os').value;
+ const rows=S.orders.filter(o=>(!st||o.status===st)&&(!q||(String(o.uid)+o.kind+o.item+(o.error||'')).toLowerCase().includes(q)));
+ $('#orders').replaceChildren(rows.length?el('div',{class:'tw'},el('table',{},el('tr',{},...['Огноо','Хэрэглэгч','Төрөл','Дүн','Төлөв',''].map(h=>el('th',{},h))),...rows.map(o=>el('tr',{},el('td',{},dt(o.created_at)),el('td',{},o.uid),el('td',{},o.kind+':'+o.item),el('td',{},fmt(o.amount)+' ₮'),
+  el('td',{},badge(o.status),o.error?el('div',{class:'mut'},o.error):null),el('td',{},o.status==='paid'?el('button',{class:'warn sm',onclick:e=>act(()=>api('/admin/api/order/retry',{id:o.id}),e.currentTarget)},'Дахин оролдох'):''))))):empty('Захиалга олдсонгүй'))}
+function renderUsers(){const q=$('#uq').value.trim().toLowerCase();
+ const rows=S.users.filter(u=>!q||((u.email||'')+(u.name||'')+u.uid).toLowerCase().includes(q));
+ const tg=(u,k,on,label)=>el('button',{class:'ghost sm',onclick:e=>act(()=>api('/admin/api/user',{uid:u.uid,[k]:!u[k]}),e.currentTarget)},on?label+' ✓':'Үгүй');
+ $('#users').replaceChildren(rows.length?el('div',{class:'tw'},el('table',{},el('tr',{},...['Имэйл','Нэр','Сүүлд','Үнэгүй','Хаасан'].map(h=>el('th',{},h))),...rows.map(u=>el('tr',{},el('td',{},u.email),el('td',{},u.name||''),el('td',{},dt(u.last_login)),el('td',{},tg(u,'free',u.free,'Тийм')),el('td',{},tg(u,'banned',u.banned,'Хаасан')))))):empty('Хэрэглэгч олдсонгүй'))}
+function renderAll(){renderTabs();renderKpis();renderPrices();renderPacks();renderKeys();renderOrders();renderUsers()}
+async function load(){let s;try{s=await api('/admin/api/state')}catch(e){if(e.status===401){S=null;$('#login').classList.remove('hide');$('#panel').classList.add('hide');$('#logout').classList.add('hide');return}throw e}
+ S=s;$('#login').classList.add('hide');$('#panel').classList.remove('hide');$('#logout').classList.remove('hide');renderAll()}
 $('#lf').addEventListener('submit',e=>{e.preventDefault();act(async()=>{await api('/admin/api/login',{password:$('#pw').value});$('#pw').value=''})});
 $('#logout').addEventListener('click',()=>act(()=>api('/admin/api/logout',{})));
-$('#npAdd').addEventListener('click',()=>act(async()=>{await api('/admin/api/pack',{id:'new',price:Number($('#npPrice').value),coins:Number($('#npCoins').value),money:Number($('#npMoney').value||0),active:true});toast('Нэмсэн')}));
-$('#kNew').addEventListener('click',()=>act(async()=>{const r=await api('/admin/api/keys/create',{count:Number($('#kCount').value||1)});$('#kNewOut').textContent=r.keys.join('\n')}));
+$('#npAdd').addEventListener('click',e=>act(async()=>{await api('/admin/api/pack',{id:'new',price:Number($('#npPrice').value),coins:Number($('#npCoins').value),money:Number($('#npMoney').value||0),active:true});['npPrice','npCoins','npMoney'].forEach(i=>$('#'+i).value='');toast('Нэмсэн')},e.currentTarget));
+$('#kNew').addEventListener('click',e=>act(async()=>{const r=await api('/admin/api/keys/create',{count:Number($('#kCount').value||1)});const b=$('#kNewOut');b.textContent=r.keys.join('\n');b.classList.remove('hide');$('#kCopy').classList.remove('hide');$('#kCopy').onclick=()=>copy(r.keys.join('\n'))},e.currentTarget));
+['oq','os'].forEach(i=>$('#'+i).addEventListener('input',()=>S&&renderOrders()));$('#uq').addEventListener('input',()=>S&&renderUsers());
+$('#refresh').addEventListener('click',e=>act(async()=>{},e.currentTarget));
 load().catch(e=>toast(e.message,true));
 """
 
@@ -237,35 +324,38 @@ INDEX_HTML = _head("ARHAT CPM", '<link rel="preload" href="%s" as="script">' % A
 <header><div class="brand"><i>A</i><div>ARHAT <span>CPM</span></div></div><button id="logout" class="ghost hide">Гарах</button></header>
 <div id="banner"></div>
 <section id="boot" class="card" aria-hidden="true"><div class="sk sk-line"></div><div class="sk sk-line s"></div><div class="sk sk-box"></div></section>
-<section id="login" class="card hide"><h1>CPM аккаунтаараа нэвтэрнэ үү</h1>
+<section id="login" class="card hide"><div class="lg-h"><h1>CPM аккаунтаараа нэвтэрнэ үү</h1>
 <p class="mut">Таны CPM имэйл болон нууц үгийг зөвхөн таны аккаунт дээр үйлчилгээ үзүүлэхэд ашиглана. Нууц үг шифрлэгдэж хадгалагдана.</p>
-<ul class="hero"><li>⚡ Хурдан, автомат үйлчилгээ</li><li>🔒 Нууц үг шифрлэгдэж хадгалагдана</li><li>🪙 Төлбөр ормогц coin автоматаар нэмэгдэнэ</li></ul>
+<ul class="hero"><li>⚡ Хурдан, автомат үйлчилгээ</li><li>🔒 Нууц үг шифрлэгдэж хадгалагдана</li><li>🪙 Төлбөр ормогц coin автоматаар нэмэгдэнэ</li></ul></div>
 <form id="loginForm"><input id="email" type="email" autocomplete="username" placeholder="CPM имэйл" required>
 <input id="password" type="password" autocomplete="current-password" placeholder="Нууц үг" required>
 <button id="loginBtn" style="width:100%;margin-top:8px">Нэвтрэх</button></form></section>
 <section id="app" class="hide">
-<div class="card"><div class="row"><h2 class="grow" id="accName">...</h2><button class="ghost" id="refresh">Шинэчлэх</button></div>
-<div class="stats"><div class="stat"><span class="mut">💰 Money</span><b id="sMoney" class="sk">00000</b></div><div class="stat coin"><span class="mut">🪙 Coin</span><b id="sCoin" class="sk">00000</b></div>
+<div class="card"><div class="row"><h2 class="grow who" id="accName">...</h2><button class="ghost" id="refresh">Шинэчлэх</button></div>
+<div class="stats"><div class="stat"><span class="mut">💰 Money</span><b id="sMoney" class="sk">00000</b></div><div class="stat coin"><span class="mut">🪙 Coin <small id="coinCap"></small></span><b id="sCoin" class="sk">00000</b><div class="bar"><i id="coinBar"></i></div></div>
 <div class="stat"><span class="mut">🚗 Машин</span><b id="sCars" class="sk">00000</b></div><div class="stat"><span class="mut">🆔 ID</span><b id="sId" class="sk">00000</b></div></div>
 <p class="mut" id="freeNote"></p></div>
 <div class="tabs" role="tablist"><button role="tab" aria-selected="true" data-t="coin" class="on">🪙 Coin багц</button><button role="tab" aria-selected="false" data-t="svc">⚙️ Үйлчилгээ</button><button role="tab" aria-selected="false" data-t="key">🔑 Key</button></div>
 <div id="tab-coin" class="card"><h2>Coin тариф</h2><p class="mut">Төлбөр ормогц coin таны аккаунтад автоматаар нэмэгдэнэ. Аккаунтын дээд хязгаар 500,000 coin.</p><div class="grid" id="packs"></div></div>
-<div id="tab-svc" class="card hide"><h2>Үйлчилгээнүүд</h2><div id="svcs"></div></div>
+<div id="tab-svc" class="card hide"><h2>Үйлчилгээнүүд</h2><input id="svcQ" class="search" type="search" placeholder="🔎 Үйлчилгээ хайх..." autocomplete="off" aria-label="Хайх"><div id="svcs"></div></div>
 <div id="tab-key" class="card hide"><h2>Key идэвхжүүлэх</h2><p class="mut">Key идэвхжүүлсэн бол бүх үйлчилгээ үнэгүй.</p>
 <input id="keyIn" placeholder="ARHAT-XXXXXXXXXXXX" autocomplete="off"><button id="keyBtn">Идэвхжүүлэх</button></div>
-</section><div id="toast"></div></main>
+</section><div id="toast"></div><p class="foot">© ARHAT CPM · Төлбөр Wire-ээр аюулгүй баталгаажна</p></main>
 <script src="%APPJS%" defer></script></body></html>""".replace("%APPJS%", APP_JS_URL)
 
 ADMIN_HTML = _head("ARHAT CPM Admin", '<link rel="preload" href="%s" as="script">' % ADMIN_JS_URL).replace("<body>", "") + r"""<body class="admin"><main>
-<header><div class="brand"><i>A</i><div>ARHAT <span>Admin</span></div></div><button id="logout" class="ghost hide">Гарах</button></header>
-<section id="login" class="card hide"><h2>Админ нэвтрэх</h2><form id="lf"><input id="pw" type="password" placeholder="Админ нууц үг" autocomplete="current-password" required><button style="width:100%">Нэвтрэх</button></form></section>
+<header><div class="brand"><i>A</i><div>ARHAT <span>Admin</span></div></div><div class="row"><button id="refresh" class="ghost">⟳ Шинэчлэх</button><button id="logout" class="ghost hide">Гарах</button></div></header>
+<section id="login" class="card hide"><h2>Админ нэвтрэх</h2><form id="lf"><input id="pw" type="password" placeholder="Админ нууц үг" autocomplete="current-password" required><button style="width:100%;margin-top:6px">Нэвтрэх</button></form></section>
 <section id="panel" class="hide">
-<div class="card"><div class="stats"><div class="stat"><span class="mut">Нийт орлого</span><b id="rev">-</b></div><div class="stat"><span class="mut">Төлсөн захиалга</span><b id="paidN">-</b></div></div></div>
-<div class="card"><h2>Үйлчилгээний үнэ (0 = үнэгүй)</h2><div id="prices"></div></div>
-<div class="card"><h2>Coin багцууд</h2><div id="packs"></div><h2 style="margin-top:16px">Шинэ багц</h2><div class="row"><input id="npPrice" placeholder="Үнэ ₮" inputmode="numeric" class="grow"><input id="npCoins" placeholder="Coin" inputmode="numeric" class="grow"><input id="npMoney" placeholder="+Money (0)" inputmode="numeric" class="grow"><button id="npAdd">Нэмэх</button></div></div>
-<div class="card"><h2>Key-үүд</h2><div class="row"><input id="kCount" value="1" inputmode="numeric" style="width:90px"><button id="kNew">Key үүсгэх</button></div><pre id="kNewOut" class="mut" style="white-space:pre-wrap"></pre><div id="keys"></div></div>
-<div class="card"><h2>Захиалгууд</h2><div style="overflow:auto"><table id="orders"></table></div></div>
-<div class="card"><h2>Хэрэглэгчид</h2><div style="overflow:auto"><table id="users"></table></div></div>
+<div class="kpis" id="kpis"></div>
+<div class="atabs" id="atabs" role="tablist"></div>
+<div id="v-prices" class="card"><h2>Үйлчилгээний үнэ <span class="mut">(0 = үнэгүй)</span></h2><div id="prices"></div></div>
+<div id="v-packs" class="card hide"><h2>Coin багцууд</h2><div class="cards" id="packs"></div>
+<h2 style="margin-top:18px">Шинэ багц</h2><div class="toolbar"><input id="npPrice" placeholder="Үнэ ₮" inputmode="numeric"><input id="npCoins" placeholder="Coin" inputmode="numeric"><input id="npMoney" placeholder="+Money (0)" inputmode="numeric"><button id="npAdd">Нэмэх</button></div></div>
+<div id="v-keys" class="card hide"><h2>Key-үүд</h2><div class="toolbar"><input id="kCount" value="1" inputmode="numeric" aria-label="Тоо" style="max-width:90px;flex:0 0 90px"><button id="kNew">Key үүсгэх</button><button id="kCopy" class="ghost hide">Бүгдийг хуулах</button></div>
+<pre id="kNewOut" class="keybox hide"></pre><p class="mut" id="keyinfo"></p><div id="keys"></div></div>
+<div id="v-orders" class="card hide"><h2>Захиалгууд</h2><div class="toolbar"><input id="oq" placeholder="Хайх: uid, төрөл, алдаа..." type="search"><select id="os" aria-label="Төлөв"><option value="">Бүх төлөв</option><option>pending</option><option>paid</option><option>done</option><option>error</option><option>mismatch</option><option>expired</option></select></div><div id="orders"></div></div>
+<div id="v-users" class="card hide"><h2>Хэрэглэгчид</h2><div class="toolbar"><input id="uq" placeholder="Хайх: имэйл, нэр, uid..." type="search"></div><div id="users"></div></div>
 </section><div id="toast"></div></main>
 <script src="%ADMJS%" defer></script></body></html>""".replace("%ADMJS%", ADMIN_JS_URL)
 

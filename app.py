@@ -659,11 +659,19 @@ def admin_state():
     packs = [{"id": r["id"], "price": int(r["price"]), "coins": int(r["coins"]), "money": int(r["money"]),
               "active": int(r["active"])} for r in db().q("SELECT * FROM coin_packs ORDER BY sort")]
     keys = db().q("SELECT access_key,created_at,used_by,used_at FROM access_keys ORDER BY created_at DESC LIMIT 200")
-    users = db().q("SELECT uid,email,name,free,banned,last_login FROM users ORDER BY last_login DESC LIMIT 100")
-    orders = db().q("SELECT id,uid,kind,item,amount,status,error,created_at FROM orders ORDER BY created_at DESC LIMIT 100")
+    users = db().q("SELECT uid,email,name,free,banned,last_login FROM users ORDER BY last_login DESC LIMIT 300")
+    orders = db().q("SELECT id,uid,kind,item,amount,status,error,created_at FROM orders ORDER BY created_at DESC LIMIT 200")
     total = db().q1("SELECT COALESCE(SUM(amount),0) AS s, COUNT(*) AS n FROM orders WHERE status IN ('paid','done')")
+    day = db().q1("SELECT COALESCE(SUM(amount),0) AS s FROM orders WHERE status IN ('paid','done') AND paid_at>%s",
+                  (int(time.time()) - 86400,))
+    cnt = db().q1("SELECT (SELECT COUNT(*) FROM users) AS u, "
+                  "(SELECT COUNT(*) FROM orders WHERE status='paid') AS stuck, "
+                  "(SELECT COUNT(*) FROM orders WHERE status='pending') AS pending, "
+                  "(SELECT COUNT(*) FROM access_keys WHERE used_by IS NULL) AS keys_free")
     return jsonify(services=services, packs=packs, keys=keys, users=users, orders=orders,
-                   revenue=int(total["s"]), paid_orders=int(total["n"]))
+                   revenue=int(total["s"]), paid_orders=int(total["n"]), revenue_24h=int(day["s"]),
+                   users_total=int(cnt["u"]), stuck=int(cnt["stuck"]), pending=int(cnt["pending"]),
+                   keys_free=int(cnt["keys_free"]))
 
 
 @app.post("/admin/api/prices")
