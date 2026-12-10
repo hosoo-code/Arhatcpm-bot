@@ -56,7 +56,7 @@ INDEXES = [
 
 # Bump when SCHEMA / migrations change. init() is skipped entirely when the DB already has this version,
 # which removes ~20 DDL / information_schema round trips from every serverless cold start.
-SCHEMA_VERSION = "3"
+SCHEMA_VERSION = "4"
 IDLE_PING_AFTER = 20  # seconds; idle pooled connections are verified before reuse
 
 DEFAULT_PACKS = [
