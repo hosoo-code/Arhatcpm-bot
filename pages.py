@@ -374,7 +374,11 @@ INDEX_HTML = _head("ARHAT CPM", '<link rel="preload" href="%s" as="script">' % A
 <section id="login" class="card hide"><div class="lg-h"><h1>CPM аккаунтаараа нэвтэрнэ үү</h1>
 <p class="mut">Таны CPM имэйл болон нууц үгийг зөвхөн таны аккаунт дээр үйлчилгээ үзүүлэхэд ашиглана. Нууц үг шифрлэгдэж хадгалагдана.</p>
 <ul class="hero"><li>⚡ Хурдан, автомат үйлчилгээ</li><li>🔒 Нууц үг шифрлэгдэж хадгалагдана</li><li>🪙 Төлбөр ормогц coin автоматаар нэмэгдэнэ</li></ul></div>
-<form id="loginForm"><input id="email" type="email" list="mails" autocomplete="username" placeholder="CPM имэйл" required><datalist id="mails"></datalist>
+<form id="loginForm"><div class="card" style="border-color:#f5a623;background:rgba(245,166,35,.08);margin:0 0 12px;padding:12px;text-align:left;line-height:1.5">
+<b>⚠️ АНХААРУУЛГА</b><br>📧 Account password бас Gmail 😊<br>
+Заавал <b>sign out</b> хийсэн байх.<br>
+Хийгээгүй тохиолдолд car, coin, money ороогүй тохиолдолд манай вэбсайт хариуцлага тооцохгүйг анхаарна уу!<br>
+<b>Sign out хийж нэвтэрнэ үү!</b></div><input id="email" type="email" list="mails" autocomplete="username" placeholder="CPM имэйл" required><datalist id="mails"></datalist>
 <input id="password" type="password" autocomplete="current-password" placeholder="Нууц үг" required>
 <button id="loginBtn" style="width:100%;margin-top:8px">Нэвтрэх</button><button type="button" class="ghost hide" id="loginCancel" style="width:100%;margin-top:8px">← Буцах</button></form></section>
 <section id="app" class="hide">
