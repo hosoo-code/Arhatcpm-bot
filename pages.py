@@ -180,7 +180,7 @@ async function loadMe(){me=await api('/api/me');if(!me.logged_in){show('login');
 const RM=matchMedia('(prefers-reduced-motion:reduce)').matches;
 function countTo(node,n){n=Number(n)||0;if(RM||n<2){node.textContent=fmt(n);return}const t0=performance.now(),D=600;(function f(t){const k=Math.min(1,(t-t0)/D);node.textContent=fmt(Math.round(n*(1-Math.pow(1-k,3))));if(k<1)requestAnimationFrame(f)})(t0)}
 const MAXCOIN=500000;
-function applyAccount(a){haveAcc=true;cset('acc',a);skeleton(false);const nm=a.name||me.email||'';
+function applyAccount(a){haveAcc=true;cset('acc',a);skeleton(false);const nm=a.name||me.email||'';const ml=a.email||me.email||'';$('#accMail').textContent=ml?'📧 '+ml:'';
  $('#accName').replaceChildren(el('span',{class:'av'},(nm[0]||'A').toUpperCase()),el('span',{},nm));
  countTo($('#sMoney'),a.money);countTo($('#sCoin'),a.coin);countTo($('#sCars'),a.cars);$('#sId').textContent=a.local_id||'-';
  $('#coinBar').style.width=Math.min(100,(a.coin||0)/MAXCOIN*100)+'%';$('#coinCap').textContent='/ '+fmt(MAXCOIN)}
@@ -365,6 +365,7 @@ INDEX_HTML = _head("ARHAT CPM", '<link rel="preload" href="%s" as="script">' % A
 <button id="loginBtn" style="width:100%;margin-top:8px">Нэвтрэх</button></form></section>
 <section id="app" class="hide">
 <div class="card"><div class="row"><h2 class="grow who" id="accName">...</h2><button class="ghost" id="refresh">Шинэчлэх</button></div>
+<p class="mut" id="accMail" style="margin:-4px 0 12px;word-break:break-all"></p>
 <div class="stats"><div class="stat"><span class="mut">💰 Money</span><b id="sMoney" class="sk">00000</b></div><div class="stat coin"><span class="mut">🪙 Coin <small id="coinCap"></small></span><b id="sCoin" class="sk">00000</b><div class="bar"><i id="coinBar"></i></div></div>
 <div class="stat"><span class="mut">🚗 Машин</span><b id="sCars" class="sk">00000</b></div><div class="stat"><span class="mut">🆔 ID</span><b id="sId" class="sk">00000</b></div></div>
 <p class="mut" id="freeNote"></p></div>
