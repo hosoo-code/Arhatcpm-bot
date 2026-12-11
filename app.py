@@ -390,11 +390,24 @@ def api_switch(u):
     return jerr("Энэ аккаунт нэвтэрсэн жагсаалтад алга. Дахин нэвтэрнэ үү.", 404)
 
 
+def reconcile_user(uid):
+    """If the person paid and closed the tab (or the webhook never arrived), settle their recent
+    pending orders now. settle() asks the payment provider, so this cannot be spoofed."""
+    try:
+        rows = db().q("SELECT id FROM orders WHERE uid=%s AND status IN ('pending','paid') AND created_at>%s "
+                      "ORDER BY created_at DESC LIMIT 3", (uid, int(time.time()) - 6 * 3600))
+        for r in rows:
+            settle(r["id"])
+    except Exception:
+        app.logger.exception("reconcile")
+
+
 @app.get("/api/me")
 def api_me():
     u = cur_user()
     if not u:
         return jsonify(logged_in=False)
+    reconcile_user(u["uid"])
     prices, packs = catalog()
     free = is_free(u)
     services = []
@@ -648,7 +661,7 @@ def settle(oid):
         except Exception as e:
             app.logger.exception("wire check")
             db().x("UPDATE orders SET error=%s WHERE id=%s AND status='pending'", (("check: " + str(e))[:200], oid))
-            return o
+            return get_order(oid)
         if paid:
             db().x("UPDATE orders SET status='paid',paid_at=%s WHERE id=%s AND status='pending'", (int(time.time()), oid))
         o = get_order(oid)
@@ -702,9 +715,11 @@ def wire_webhook():
         ev = json.loads(raw.decode("utf-8"))
     except (ValueError, UnicodeDecodeError):
         return "bad json", 400
-    if ev.get("type") != "payment_intent.succeeded":
+    data = ev.get("data") or {}
+    obj = data.get("object") if isinstance(data.get("object"), dict) else data
+    pi_id = obj.get("payment_intent") or obj.get("id") or data.get("id")
+    if not isinstance(pi_id, str):
         return "", 200
-    pi_id = (ev.get("data") or {}).get("id")
     o = db().q1("SELECT id FROM orders WHERE pi_id=%s", (pi_id,)) if pi_id else None
     if not o:
         return "order not found", 404
@@ -917,6 +932,18 @@ def admin_order_diag():
         info["error"] = str(e)[:300]
     o2 = settle(oid)
     return jsonify(ok=True, info=info, order=order_view(o2) if o2 else None)
+
+
+@app.post("/admin/api/orders/settle")
+@admin_required
+def admin_orders_settle():
+    rows = db().q("SELECT id FROM orders WHERE status IN ('pending','paid') ORDER BY created_at DESC LIMIT 40")
+    done = 0
+    for r in rows:
+        o = settle(r["id"])
+        if o and o["status"] == "done":
+            done += 1
+    return jsonify(ok=True, checked=len(rows), done=done)
 
 
 @app.post("/admin/api/order/retry")
