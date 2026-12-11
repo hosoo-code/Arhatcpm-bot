@@ -172,7 +172,7 @@ async function busyBtn(btn,fn){if(btn){btn.classList.add('busy');btn.disabled=tr
 let me=null,busy=false,haveAcc=false;
 const cget=k=>{try{return JSON.parse(localStorage.getItem('arhat_'+k))}catch(e){return null}};
 const cset=(k,v)=>{try{v==null?localStorage.removeItem('arhat_'+k):localStorage.setItem('arhat_'+k,JSON.stringify(v))}catch(e){}};
-const ICO={w16:'🏎️',horns:'📯',fuel:'⛽',damage:'🛡️',smoke:'💨',rank:'👑',fix:'🛠️',animations:'🎬',wheels:'🛞',houses:'🏠',levels:'🏁',ultimate:'⚡',change_id:'🆔',money:'💰',coin:'🪙',change_email:'✉️',change_pass:'🔑'};
+const ICO={cars:'🚗',w16:'🏎️',horns:'📯',fuel:'⛽',damage:'🛡️',smoke:'💨',rank:'👑',fix:'🛠️',animations:'🎬',wheels:'🛞',houses:'🏠',levels:'🏁',ultimate:'⚡',change_id:'🆔',money:'💰',coin:'🪙',change_email:'✉️',change_pass:'🔑'};
 const STATS=['#sMoney','#sCoin','#sCars','#sId'];
 function skeleton(on){STATS.forEach(s=>{const n=$(s);n.classList.toggle('sk',on);if(on)n.textContent='00000'})}
 function show(which){$('#boot').classList.add('hide');if(which==='login'){cset('me',null);cset('acc',null)}$('#login').classList.toggle('hide',which!=='login');$('#app').classList.toggle('hide',which!=='app');$('#logout').classList.toggle('hide',which!=='app')}
@@ -185,15 +185,22 @@ function applyAccount(a){haveAcc=true;cset('acc',a);skeleton(false);const nm=a.n
  countTo($('#sMoney'),a.money);countTo($('#sCoin'),a.coin);countTo($('#sCars'),a.cars);$('#sId').textContent=a.local_id||'-';
  $('#coinBar').style.width=Math.min(100,(a.coin||0)/MAXCOIN*100)+'%';$('#coinCap').textContent='/ '+fmt(MAXCOIN)}
 async function loadAccount(force,pending){if(!haveAcc)skeleton(true);try{applyAccount(await(pending||api('/api/account'+(force?'?fresh=1':''))))}catch(e){skeleton(false);if(!haveAcc)STATS.forEach(s=>$(s).textContent='-');if(e.status===401){show('login')}else toast(e.message,true)}}
-const GROUPS=[['🚗 Машин & тоног төхөөрөмж',['w16','horns','smoke','animations','wheels','houses','levels','ultimate']],['🎮 Тоглоомын тохиргоо',['fuel','damage','rank','fix']],['💰 Мөнгө & Coin',['money','coin']],['👤 Аккаунт',['change_id','change_email','change_pass']]];
+const GROUPS=[['🚗 Машин & тоног төхөөрөмж',['cars','w16','horns','smoke','animations','wheels','houses','levels','ultimate']],['🎮 Тоглоомын тохиргоо',['fuel','damage','rank','fix']],['💰 Мөнгө & Coin',['money','coin']],['👤 Аккаунт',['change_id','change_email','change_pass']]];
 function renderPacks(){
- let best=null;me.packs.forEach(p=>{const r=p.coins/p.price;if(!best||r>best.r)best={r,id:p.id}});const hot=me.packs.length>2;
- $('#packs').replaceChildren(...me.packs.map(p=>el('div',{class:'pack'+(hot&&p.id===best.id?' best':'')},
-  hot&&p.id===best.id?el('span',{class:'tag hot'},'🔥 Хамгийн хямд'):null,
+ let best=null;
+ if(!me.free)me.packs.forEach(p=>{const r=p.coins/Math.max(1,p.price);if(!best||r>best.r)best={r,id:p.id}});
+ const hot=me.packs.length>2;
+ if($('#tab-coin p'))$('#tab-coin p').textContent=me.free
+  ?'🔑 Access Key эрх идэвхтэй: бүх coin багцыг үнэгүй, дахин дахин авах боломжтой. Аккаунтын дээд хязгаар 500,000 coin.'
+  :'Төлбөр ормогц coin таны аккаунтад автоматаар нэмэгдэнэ. Аккаунтын дээд хязгаар 500,000 coin.';
+ $('#packs').replaceChildren(...me.packs.map(p=>el('div',{class:'pack'+(!me.free&&hot&&p.id===best?.id?' best':'')},
+  !me.free&&hot&&p.id===best?.id?el('span',{class:'tag hot'},'🔥 Хамгийн хямд'):null,
+  me.free?el('span',{class:'tag hot'},'🔑 ACCESS KEY · ҮНЭГҮЙ'):null,
   el('div',{class:'top'},el('div',{class:'coinic'},'🪙'),el('b',{},fmt(p.coins)+' coin')),
   p.money?el('span',{class:'bonus'},'+ '+fmt(p.money)+' money'):null,
-  el('div',{class:'price'},fmt(p.price)+' ₮'),el('div',{class:'per'},'≈ '+fmt(Math.round(p.price/p.coins*1000))+' ₮ / 1,000 coin'),
-  el('button',{onclick:e=>buyPack(p,e.currentTarget)},'Худалдан авах'))))}
+  el('div',{class:'price'},me.free?'ҮНЭГҮЙ':fmt(p.price)+' ₮'),
+  el('div',{class:'per'},me.free?'Key эрхээр үнэгүй авах боломжтой':'≈ '+fmt(Math.round(p.price/p.coins*1000))+' ₮ / 1,000 coin'),
+  el('button',{onclick:e=>buyPack(p,e.currentTarget)},me.free?'Үнэгүй авах':'Худалдан авах'))))}
 function svcRow(s){
  const cr=me.credits[s.id]||0;const f=el('div',{class:'form hide'});const inputs={};
  s.fields.forEach(fl=>{const i=el('input',{type:fl.type==='number'?'text':fl.type,placeholder:fl.label,autocomplete:'off','aria-label':fl.label});if(fl.type==='number')i.setAttribute('inputmode','numeric');inputs[fl.name]=i;f.append(i)});
@@ -232,8 +239,14 @@ function showQpay(q,amount,oid,noTrack){closeQpay();
   el('div',{class:'mut',style:'margin-top:10px'},'⏳ Төлбөр ормогц автоматаар баталгаажна.'),
   el('button',{class:'ghost',style:'margin-top:10px;width:100%',onclick:closeQpay},'Хаах')));
  document.body.append(qOv);if(!noTrack)track(oid)}
-function goPay(r,amount){if(r.qpay)showQpay(r.qpay,amount,r.order);else location.href=r.url}
-async function buyPack(p,btn){if(busy)return;payChoose('🪙 '+fmt(p.coins)+' coin багц',p.price,async()=>{busy=true;try{const r=await api('/api/coin/buy',{pack:p.id});goPay(r,p.price)}finally{busy=false}})}
+function goPay(r,amount){
+ if(r.qpay&&(r.qpay.qr_image||(r.qpay.urls||[]).length||r.qpay.short_url)){showQpay(r.qpay,amount,r.order);}
+ else if(r.url){location.href=r.url;}
+ else{throw new Error('Төлбөрийн холбоос олдсонгүй. Дахин оролдоно уу.')}
+}
+async function buyPack(p,btn){if(busy)return;
+ if(me.free){busy=true;try{await busyBtn(btn,async()=>{const r=await api('/api/coin/buy',{pack:p.id});await loadAccount(true);toast('✅ Key эрхээр үнэгүй нэмэгдлээ! Coin: '+fmt(r.coin_before)+' → '+fmt(r.coin_after)+(r.money_after!=null?' · Money: '+fmt(r.money_before)+' → '+fmt(r.money_after):''));});}catch(e){toast(e.message,true)}finally{busy=false}return}
+ payChoose('🪙 '+fmt(p.coins)+' coin багц',p.price,async()=>{busy=true;try{const r=await api('/api/coin/buy',{pack:p.id});goPay(r,p.price)}finally{busy=false}})}
 async function runSvc(s,inputs,btn){if(busy)return;const params={};for(const k in inputs)params[k]=inputs[k].value;
  busy=true;try{await busyBtn(btn,async()=>{const r=await api('/api/service/run',{service:s.id,params});me.credits=r.credits;renderAll();toast((r.ok?'✅ ':'❌ ')+(r.message||(r.ok?'Амжилттай':'Амжилтгүй'))+(r.refunded?'\nТөлсөн эрх буцаан олгогдлоо.':''),!r.ok);loadAccount()})}
  catch(e){if(e.status===402){payChoose(s.label,e.data.price,async()=>{const b=await api('/api/service/buy',{service:s.id});goPay(b,e.data.price)})}else toast(e.message,true)}finally{busy=false}}
@@ -246,13 +259,15 @@ async function track(oid){
    if(o.kind==='service'){document.querySelector('[data-t=svc]').click()}return}
   if(o.status==='paid'){b.replaceChildren(el('div',{class:'card banner'},'⚠️ Төлбөр орсон. '+(o.error?o.error:'Боловсруулж байна...'),' ',el('button',{class:'warn',onclick:async e=>{await busyBtn(e.currentTarget,async()=>{try{await api('/api/order/'+oid+'/retry',{})}catch(x){toast(x.message,true)}})}},'Дахин оролдох')))}
   else if(['expired','error','mismatch'].includes(o.status)){b.replaceChildren(el('div',{class:'card banner'},'Захиалга '+o.status+'. Дахин оролдоно уу.'));history.replaceState(null,'','/');return}
-  else if(o.qpay){b.replaceChildren(el('div',{class:'card banner'},'⏳ QPay төлбөр хүлээж байна... ',el('button',{class:'warn',onclick:()=>showQpay(o.qpay,o.amount,o.id,true)},'QR нээх')))}
-  else if(o.url){b.replaceChildren(el('div',{class:'card banner'},'⏳ Төлбөр хүлээж байна... ',el('a',{href:o.url,style:'color:var(--acc)'},'Төлбөрийн хуудас нээх')))}
+  else if(o.qpay&&(o.qpay.qr_image||(o.qpay.urls||[]).length||o.qpay.short_url)){
+   b.replaceChildren(el('div',{class:'card banner'},'⏳ QPay төлбөр хүлээж байна... ',el('button',{class:'warn',onclick:()=>showQpay(o.qpay,o.amount,o.id,true)},'QR нээх')))
+  }
+  else if(o.url){b.replaceChildren(el('div',{class:'card banner'},'⏳ Төлбөр хүлээж байна... ',el('a',{href:o.url,style:'color:var(--acc)'},'Wire төлбөрийн хуудас нээх')))}
   await new Promise(r=>setTimeout(r,i<30?3000:8000))}
 }
 $('#loginForm').addEventListener('submit',async e=>{e.preventDefault();const b=$('#loginBtn');
  try{await busyBtn(b,async()=>{await api('/api/login',{email:$('#email').value.trim(),password:$('#password').value});saveMail($('#email').value.trim());$('#password').value='';
-  const acc=api('/api/account');acc.catch(()=>{});await loadMe();loadAccount(false,acc);const q=new URLSearchParams(location.search).get('order');if(q)track(q)})}catch(e){toast(e.message,true)}});
+  const acc=api('/api/account');acc.catch(()=>{});await loadMe();loadAccount(false,acc);const q=new URLSearchParams(location.search).get('order')||me.pending_order;if(q)track(q)})}catch(e){toast(e.message,true)}});
 function recentMails(){try{return JSON.parse(localStorage.getItem('arhat_mails')||'[]')}catch(e){return[]}}
 function saveMail(m){try{const l=[m,...recentMails().filter(x=>x!==m)].slice(0,5);localStorage.setItem('arhat_mails',JSON.stringify(l))}catch(e){}}
 function fillMails(){$('#mails').replaceChildren(...recentMails().map(m=>el('option',{value:m})))}
@@ -277,7 +292,7 @@ document.querySelectorAll('.tabs button').forEach(b=>b.addEventListener('click',
  if(c&&c.logged_in){me=c;show('app');renderAll();if(ca)applyAccount(ca)}  // instant paint from last visit, revalidated below
  const acc=api('/api/account');acc.catch(()=>{});
  let ok=false;try{ok=await loadMe()}catch(e){show('login');toast(e.message,true)}
- if(ok){loadAccount(false,acc);const q=new URLSearchParams(location.search).get('order');if(q)track(q)}
+ if(ok){loadAccount(false,acc);const q=new URLSearchParams(location.search).get('order')||me.pending_order;if(q)track(q)}
 })();
 """
 
@@ -311,7 +326,6 @@ function renderKeys(){$('#keyinfo').textContent='Чөлөөтэй (ашигла�
  $('#keys').replaceChildren(S.keys.length?el('div',{class:'tw'},el('table',{},el('tr',{},...['Key','Төлөв',''].map(h=>el('th',{},h))),...S.keys.map(k=>el('tr',{},el('td',{},k.access_key),
   el('td',{},el('span',{class:'badge '+(k.uses?(k.max_uses&&k.uses>=k.max_uses?'':'wait'):'ok')},k.uses+' / '+(k.max_uses||'∞')+' account'),k.used_at?el('div',{class:'mut'},dt(k.used_at)):null),
   el('td',{},el('button',{class:'ghost sm',onclick:()=>copy(k.access_key)},'Хуулах'),' ',el('button',{class:'ghost sm',onclick:e=>{const v=prompt('Хэдэн account дээр ашиглах боломжтой вэ? (0 = хязгааргүй)',k.max_uses);if(v!==null&&v.trim()!=='')act(()=>api('/admin/api/keys/limit',{key:k.access_key,max_uses:Number(v)}),e.currentTarget)}},'Хязгаар'),' ',k.uses?'':el('button',{class:'ghost sm',onclick:e=>{if(confirm('Энэ key-г устгах уу?\n'+k.access_key))act(()=>api('/admin/api/keys/delete',{key:k.access_key}),e.currentTarget)}},'Устгах')))))):empty('Key алга'))}
-$('#oAll').addEventListener('click',e=>act(async()=>{const r=await api('/admin/api/orders/settle',{});toast('Шалгасан: '+r.checked+', coin орсон: '+r.done)},e.currentTarget));
 function renderOrders(){const q=$('#oq').value.trim().toLowerCase(),st=$('#os').value;
  const rows=S.orders.filter(o=>(!st||o.status===st)&&(!q||(String(o.uid)+o.kind+o.item+(o.error||'')).toLowerCase().includes(q)));
  $('#orders').replaceChildren(rows.length?el('div',{class:'tw'},el('table',{},el('tr',{},...['Огноо','Хэрэглэгч','Төрөл','Дүн','Төлөв',''].map(h=>el('th',{},h))),...rows.map(o=>el('tr',{},el('td',{},dt(o.created_at)),el('td',{},o.uid),el('td',{},o.kind+':'+o.item),el('td',{},fmt(o.amount)+' ₮'),
@@ -407,7 +421,7 @@ ADMIN_HTML = _head("ARHAT CPM Admin", '<link rel="preload" href="%s" as="script"
 <h2 style="margin-top:18px">Шинэ багц</h2><div class="toolbar"><input id="npPrice" placeholder="Үнэ ₮" inputmode="numeric"><input id="npCoins" placeholder="Coin" inputmode="numeric"><input id="npMoney" placeholder="+Money (0)" inputmode="numeric"><button id="npAdd">Нэмэх</button></div></div>
 <div id="v-keys" class="card hide"><h2>Key-үүд</h2><div class="toolbar"><input id="kCount" value="1" inputmode="numeric" aria-label="Key-ийн тоо" style="max-width:90px;flex:0 0 90px"><select id="kUses" aria-label="Хэдэн account дээр"><option value="1">1 account</option><option value="2">2 account</option><option value="3">3 account</option><option value="5">5 account</option><option value="10">10 account</option><option value="0">Хязгааргүй account</option></select><button id="kNew">Key үүсгэх</button></div><div class="toolbar"><input id="kCustom" placeholder="Өөрийн key (жишээ: ARHAT-VIP1)" maxlength="60" autocapitalize="characters"><button id="kCustomBtn">Custom key үүсгэх</button><button id="kCopy" class="ghost hide">Бүгдийг хуулах</button></div>
 <pre id="kNewOut" class="keybox hide"></pre><p class="mut" id="keyinfo"></p><div id="keys"></div></div>
-<div id="v-orders" class="card hide"><h2>Захиалгууд</h2><div class="toolbar"><input id="oq" placeholder="Хайх: uid, төрөл, алдаа..." type="search"><select id="os" aria-label="Төлөв"><option value="">Бүх төлөв</option><option>pending</option><option>paid</option><option>done</option><option>error</option><option>mismatch</option><option>expired</option></select><button id="oAll" class="warn">Бүгдийг шалгах</button></div><pre id="diagOut" class="keybox hide"></pre><div id="orders"></div></div>
+<div id="v-orders" class="card hide"><h2>Захиалгууд</h2><div class="toolbar"><input id="oq" placeholder="Хайх: uid, төрөл, алдаа..." type="search"><select id="os" aria-label="Төлөв"><option value="">Бүх төлөв</option><option>pending</option><option>paid</option><option>done</option><option>error</option><option>mismatch</option><option>expired</option></select></div><pre id="diagOut" class="keybox hide"></pre><div id="orders"></div></div>
 <div id="v-users" class="card hide"><h2>Хэрэглэгчид</h2><div class="toolbar"><input id="uq" placeholder="Хайх: имэйл, нэр, uid..." type="search"></div><div id="users"></div></div>
 </section><div id="toast"></div></main>
 <script src="%ADMJS%" defer></script></body></html>""".replace("%ADMJS%", ADMIN_JS_URL)

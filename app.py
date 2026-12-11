@@ -90,6 +90,7 @@ def max_coin():
 # ---------------------------------------------------------------- services
 # id, label, engine method, input fields
 SERVICES = [
+    ("cars", "Unlock Cars", "unlock_cars_from_source", [("car_ids", "text", "Car ID (1-231, таслалаар; хоосон = бүгд)")]),
     ("w16", "W16 Engine", "unlock_w16", []),
     ("horns", "Horns", "unlock_horns", []),
     ("fuel", "Unlimited Fuel", "unlimited_fuel", []),
@@ -125,6 +126,17 @@ def jerr(msg, code=400, **extra):
 def clean_params(sid, p, uid):
     p = p or {}
     try:
+        if sid == "cars":
+            raw = str(p.get("car_ids", "")).strip()
+            if not raw:
+                return (None,)
+            parts = [x.strip() for x in raw.split(",") if x.strip()]
+            if not parts or len(parts) > 231 or any(not x.isdigit() for x in parts):
+                raise ValueError("Car ID-г таслалаар бичнэ үү. Жишээ: 1,2,3")
+            ids = sorted(set(int(x) for x in parts))
+            if any(x < 1 or x > 231 for x in ids):
+                raise ValueError("Car ID нь 1-231 хооронд байна.")
+            return (ids,)
         if sid == "change_id":
             v = str(p.get("id", "")).strip()
             if not re.fullmatch(r"[A-Za-z0-9]{1,20}", v):
@@ -390,24 +402,11 @@ def api_switch(u):
     return jerr("Энэ аккаунт нэвтэрсэн жагсаалтад алга. Дахин нэвтэрнэ үү.", 404)
 
 
-def reconcile_user(uid):
-    """If the person paid and closed the tab (or the webhook never arrived), settle their recent
-    pending orders now. settle() asks the payment provider, so this cannot be spoofed."""
-    try:
-        rows = db().q("SELECT id FROM orders WHERE uid=%s AND status IN ('pending','paid') AND created_at>%s "
-                      "ORDER BY created_at DESC LIMIT 3", (uid, int(time.time()) - 6 * 3600))
-        for r in rows:
-            settle(r["id"])
-    except Exception:
-        app.logger.exception("reconcile")
-
-
 @app.get("/api/me")
 def api_me():
     u = cur_user()
     if not u:
         return jsonify(logged_in=False)
-    reconcile_user(u["uid"])
     prices, packs = catalog()
     free = is_free(u)
     services = []
@@ -416,8 +415,11 @@ def api_me():
             continue
         services.append({"id": sid, "label": label, "price": 0 if free else prices.get(sid, 0),
                          "fields": [{"name": n, "type": t, "label": l} for n, t, l in fields]})
+    po = db().q1("SELECT id FROM orders WHERE uid=%s AND status IN ('pending','paid') AND created_at>%s "
+                 "ORDER BY created_at DESC LIMIT 1", (u["uid"], int(time.time()) - 6 * 3600))
     return jsonify(logged_in=True, email=u["email"], name=u["name"], free=free,
-                   services=services, packs=packs, credits=credits_of(u["uid"]))
+                   services=services, packs=packs, credits=credits_of(u["uid"]),
+                   pending_order=po["id"] if po else None)
 
 
 @app.get("/api/account")
@@ -550,9 +552,11 @@ def new_checkout(u, kind, item, amount, payload, label):
     db().x("INSERT INTO orders(id,uid,kind,item,amount,status,payload,created_at) VALUES(%s,%s,%s,%s,%s,'pending',%s,%s)",
            (oid, uid, kind, item, amount, json.dumps(payload, sort_keys=True), int(time.time())))
     try:
-        pi_id, url, pay = payments.create_checkout(oid, amount, "ARHAT CPM %s" % label, back_url(oid),
-                                                   {"uid": str(uid), "kind": kind, "item": item},
-                                                   callback_url="%s/webhooks/qpay/%s" % (PUBLIC_BASE_URL or request.host_url.rstrip("/"), oid))
+        pi_id, url = payments.create_checkout(
+            oid, amount, "ARHAT CPM %s" % label, back_url(oid),
+            {"uid": str(uid), "kind": kind, "item": item}
+        )
+        pay = {"provider": "wire"}
     except Exception as e:
         db().x("UPDATE orders SET status='error',error=%s WHERE id=%s", (str(e)[:300], oid))
         raise
@@ -569,6 +573,29 @@ def api_coin_buy(u):
     if not p:
         return jerr("Багц олдсонгүй.", 404)
     payload = {"coins": int(p["coins"]), "money": int(p["money"])}
+    if is_free(u):
+        # Key/admin users can claim active coin packs repeatedly without Wire payment.
+        try:
+            oid = secrets.token_urlsafe(12)
+            now = int(time.time())
+            db().x(
+                "INSERT INTO orders(id,uid,kind,item,amount,status,payload,created_at,paid_at) "
+                "VALUES(%s,%s,'coin',%s,0,'paid',%s,%s,%s)",
+                (oid, u["uid"], pid, json.dumps(payload, sort_keys=True), now, now)
+            )
+            fulfil(get_order(oid))
+            done = get_order(oid)
+            if not done or done["status"] != "done":
+                return jerr((done or {}).get("error") or "Coin нэмэхэд алдаа гарлаа. Админд мэдэгдэнэ үү.", 502,
+                            order=oid)
+            result = json.loads(done["payload"] or "{}")
+            account_invalidate(u["uid"])
+            return jsonify(ok=True, free=True, order=oid,
+                           coin_before=result.get("coin_before"), coin_after=result.get("coin_after"),
+                           money_before=result.get("money_before"), money_after=result.get("money_after"))
+        except Exception:
+            app.logger.exception("free key coin pack")
+            return jerr("Үнэгүй coin багц олгоход алдаа гарлаа. Дахин оролдоно уу.", 502)
     try:
         oid, url = new_checkout(u, "coin", pid, int(p["price"]), payload, "coin %s" % p["coins"])
     except Exception:
@@ -616,24 +643,29 @@ def fulfil(o):
                     raise RuntimeError("order state changed")
             return
         if o["kind"] == "coin":
+            # Apply coin/money pack once after a verified payment or a free-key order.
             info = call_engine(o["uid"], "get_account_info")
             if not info or not info.get("ok"):
                 raise RuntimeError("Аккаунтын мэдээлэл авч чадсангүй. Дахин нэвтэрч ороод 'Дахин оролдох' дарна уу.")
             if not payload.get("coin_done"):
-                cur = int(info.get("coin", 0))
-                new = min(cur + int(payload.get("coins", 0)), max_coin())
-                r = call_engine(o["uid"], "set_coin", new)
+                if "coin_after" not in payload:  # fix the target first: a retry after a crash sets the same absolute value
+                    cur = int(info.get("coin", 0))
+                    payload.update(coin_before=cur, coin_after=min(cur + int(payload.get("coins", 0)), max_coin()))
+                    db().x("UPDATE orders SET payload=%s WHERE id=%s", (json.dumps(payload, sort_keys=True), o["id"]))
+                r = call_engine(o["uid"], "set_coin", int(payload["coin_after"]))
                 if not (r and r.get("ok")):
                     raise RuntimeError("Coin нэмж чадсангүй: %s" % (r or {}).get("message", "Unknown"))
-                payload.update(coin_done=True, coin_before=cur, coin_after=new)
+                payload.update(coin_done=True)
                 db().x("UPDATE orders SET payload=%s WHERE id=%s", (json.dumps(payload, sort_keys=True), o["id"]))
             if int(payload.get("money", 0)) and not payload.get("money_done"):
-                curm = int(info.get("money", 0))
-                newm = min(curm + int(payload["money"]), max_money())
-                r = call_engine(o["uid"], "set_money", newm)
+                if "money_after" not in payload:
+                    curm = int(info.get("money", 0))
+                    payload.update(money_before=curm, money_after=min(curm + int(payload["money"]), max_money()))
+                    db().x("UPDATE orders SET payload=%s WHERE id=%s", (json.dumps(payload, sort_keys=True), o["id"]))
+                r = call_engine(o["uid"], "set_money", int(payload["money_after"]))
                 if not (r and r.get("ok")):
                     raise RuntimeError("Money нэмж чадсангүй: %s" % (r or {}).get("message", "Unknown"))
-                payload.update(money_done=True, money_before=curm, money_after=newm)
+                payload.update(money_done=True)
                 db().x("UPDATE orders SET payload=%s WHERE id=%s", (json.dumps(payload, sort_keys=True), o["id"]))
             db().x("UPDATE orders SET status='done',lease=NULL,error=NULL WHERE id=%s AND status='paid'", (o["id"],))
             db().audit(o["uid"], "coin", "%s coin" % payload.get("coins"))
@@ -653,7 +685,7 @@ def settle(oid):
             db().x("UPDATE orders SET status='expired' WHERE id=%s AND status='pending'", (oid,))
             return get_order(oid)
         try:
-            paid = payments.check_paid(o["pi_id"], o["amount"], (pay_of(oid) or {}).get("provider", "wire"))
+            paid = payments.check_paid(o["pi_id"], o["amount"])
         except payments.Mismatch as e:
             db().x("UPDATE orders SET status='mismatch',error=%s WHERE id=%s AND status='pending'", (str(e)[:200], oid))
             db().audit(o["uid"], "mismatch", oid)
@@ -661,7 +693,7 @@ def settle(oid):
         except Exception as e:
             app.logger.exception("wire check")
             db().x("UPDATE orders SET error=%s WHERE id=%s AND status='pending'", (("check: " + str(e))[:200], oid))
-            return get_order(oid)
+            return o
         if paid:
             db().x("UPDATE orders SET status='paid',paid_at=%s WHERE id=%s AND status='pending'", (int(time.time()), oid))
         o = get_order(oid)
@@ -715,11 +747,9 @@ def wire_webhook():
         ev = json.loads(raw.decode("utf-8"))
     except (ValueError, UnicodeDecodeError):
         return "bad json", 400
-    data = ev.get("data") or {}
-    obj = data.get("object") if isinstance(data.get("object"), dict) else data
-    pi_id = obj.get("payment_intent") or obj.get("id") or data.get("id")
-    if not isinstance(pi_id, str):
+    if ev.get("type") != "payment_intent.succeeded":
         return "", 200
+    pi_id = (ev.get("data") or {}).get("id")
     o = db().q1("SELECT id FROM orders WHERE pi_id=%s", (pi_id,)) if pi_id else None
     if not o:
         return "order not found", 404
@@ -932,18 +962,6 @@ def admin_order_diag():
         info["error"] = str(e)[:300]
     o2 = settle(oid)
     return jsonify(ok=True, info=info, order=order_view(o2) if o2 else None)
-
-
-@app.post("/admin/api/orders/settle")
-@admin_required
-def admin_orders_settle():
-    rows = db().q("SELECT id FROM orders WHERE status IN ('pending','paid') ORDER BY created_at DESC LIMIT 40")
-    done = 0
-    for r in rows:
-        o = settle(r["id"])
-        if o and o["status"] == "done":
-            done += 1
-    return jsonify(ok=True, checked=len(rows), done=done)
 
 
 @app.post("/admin/api/order/retry")

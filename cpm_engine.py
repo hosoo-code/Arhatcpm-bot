@@ -26,13 +26,14 @@ from Crypto.Util.Padding import pad, unpad
 import sqlite3
 
 
-FK = "AIzaSyBW1ZbMiUeDZHYUO2bY8Bfnf5rRgrQGPTM"
-LOAD_URL = "https://europe-west1-cp-multiplayer.cloudfunctions.net/GetPlayerRecords3"
-SAVE_URL = "https://europe-west1-cp-multiplayer.cloudfunctions.net/SavePlayerRecordsPartially8"
-RANK_URL = "https://us-central1-cp-multiplayer.cloudfunctions.net/SetUserRating5"
+FK = os.environ.get("CPM1_FIREBASE_API_KEY", "AIzaSyBW1ZbMiUeDZHYUO2bY8Bfnf5rRgrQGPTM")
+# CPM1 endpoints integrated from kadircpm(4).py. Override with environment variables if needed.
+LOAD_URL = os.environ.get("CPM1_LOAD_URL", "https://europe-west1-cp-multiplayer.cloudfunctions.net/GetPlayerRecords3")
+SAVE_URL = os.environ.get("CPM1_SAVE_URL", "https://europe-west1-cp-multiplayer.cloudfunctions.net/SavePlayerRecordsPartially8")
+RANK_URL = os.environ.get("CPM1_RANK_URL", "https://us-central1-cp-multiplayer.cloudfunctions.net/SetUserRating5")
 
-CPM_CARS_FETCH_URL = "https://europe-west1-cp-multiplayer.cloudfunctions.net/GetAllCars2"
-CPM_CARS_SAVE_URL = "https://europe-west1-cp-multiplayer.cloudfunctions.net/SaveCarsPartially8"
+CPM_CARS_FETCH_URL = os.environ.get("CPM1_CARS_FETCH_URL", "https://europe-west1-cp-multiplayer.cloudfunctions.net/GetAllCars2")
+CPM_CARS_SAVE_URL = os.environ.get("CPM1_CARS_SAVE_URL", "https://europe-west1-cp-multiplayer.cloudfunctions.net/SaveCarsPartially8")
 
 MAX_MONEY = 50_000_000
 MAX_COIN = 500_000
@@ -1364,39 +1365,68 @@ class CPMNuker:
             return {"ok": False, "message": f"Rank error: {str(e)[:120]}"}
 
     async def unlock_all_features(self, uid: int) -> Dict[str, Any]:
-        feature_calls = [
-            ("W16 Engine", self.unlock_w16),
-            ("Horns", self.unlock_horns),
-            ("No Damage", self.disable_damage),
-            ("Unlimited Fuel", self.unlimited_fuel),
-            ("Smoke", self.unlock_smoke),
-            ("Animations", self.unlock_animations),
-            ("Wheels", self.unlock_wheels),
-            ("Houses", self.unlock_houses),
-            ("All Levels", self.complete_all_levels),
-            ("Max Rank", self.set_rank),
-        ]
+        """
+        Apply all record-based unlocks in one load/save cycle to avoid the
+        previous sequence of repeated remote loads and saves timing out.
+        Rank is handled as a separate request after the record save.
+        """
         loaded = await self.load(uid, force=True)
         if not loaded:
             return {"ok": False, "message": "Could not load account data before unlocking."}
 
-        results, failed = [], []
-        for name, fn in feature_calls:
-            try:
-                res = await fn(uid)
-                if res and res.get("ok"):
-                    results.append(name)
-                else:
-                    failed.append(f"{name}: {res.get('message', 'Failed') if res else 'No response'}")
-            except Exception as e:
-                failed.append(f"{name}: {str(e)[:100]}")
-            await asyncio.sleep(0.35)
+        data = deepcopy(self.get_record(uid))
+        if not data or data.get("Name") is None:
+            return {"ok": False, "message": "Could not load account data."}
 
-        summary = f"Unlocked {len(results)}/{len(feature_calls)}: {', '.join(results) if results else 'None'}"
+        # Combine all unlock changes into a single player-record update.
+        floats = data.get("floats", [])
+        float_values = {
+            3: 1.0,   # Unlimited Fuel
+            27: 1.0, 28: 1.0, 29: 1.0, 30: 1.0, 31: 1.0,  # Horns
+            32: 1.0,  # W16 Engine
+            33: 1.0,  # Smoke
+            34: 1.0,  # Disable Damage
+        }
+        while len(floats) <= max(float_values):
+            floats.append(0.0)
+        for idx, value in float_values.items():
+            floats[idx] = value
+        data["floats"] = floats
+
+        integers = data.get("integers", [])
+        while len(integers) <= 112:
+            integers.append(0)
+        for idx in (8, 110, 111, 112):
+            integers[idx] = 1
+        data["integers"] = integers
+
+        data["animations"] = sorted(set(data.get("animations", []) + list(range(301))))
+        data["wheels"] = sorted(set(data.get("wheels", []) + list(range(73, 221))))
+        data["LevelsDoneTime"] = [0] + [120 if i == 43 else 1 for i in range(1, 110)]
+
+        record_fields = {"floats", "integers", "animations", "wheels", "LevelsDoneTime"}
+        saved = await self._save(uid, data, force_fields=record_fields)
+        if not saved or not saved.get("ok"):
+            return {"ok": False, "message": "Unlock data save failed: %s" % ((saved or {}).get("message", "No response"))}
+
+        completed = [
+            "W16 Engine", "Horns", "No Damage", "Unlimited Fuel", "Smoke",
+            "Animations", "Wheels", "Houses", "All Levels"
+        ]
+        failed = []
+        try:
+            rank_result = await self.set_rank(uid)
+            if rank_result and rank_result.get("ok"):
+                completed.append("Max Rank")
+            else:
+                failed.append("Max Rank: %s" % ((rank_result or {}).get("message", "Failed")))
+        except Exception as e:
+            failed.append("Max Rank: %s" % str(e)[:100])
+
+        summary = "Unlocked %s/10: %s" % (len(completed), ", ".join(completed))
         if failed:
-            summary += f"\nFailed ({len(failed)}): " + " | ".join(failed)
-
-        return {"ok": len(results) > 0, "message": summary}
+            summary += "\\nFailed: " + " | ".join(failed)
+        return {"ok": True, "message": summary}
 
     async def get_account_info(self, uid: int) -> Dict[str, Any]:
         await self.load(uid, force=True)
