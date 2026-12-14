@@ -1,0 +1,943 @@
+import asyncio
+import hashlib
+import hmac
+import json
+import os
+import re
+import secrets
+import time
+from functools import wraps
+
+from flask import Flask, jsonify, request, session, Response
+
+import payments
+from db import DB
+import pages
+
+APP_SECRET = os.environ.get("APP_SECRET", "")
+ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "")
+DATABASE_URL = os.environ.get("DATABASE_URL", "")
+PUBLIC_BASE_URL = os.environ.get("PUBLIC_BASE_URL", "").rstrip("/")
+ADMIN_EMAILS = {e.strip().lower() for e in os.environ.get("ADMIN_EMAILS", "").split(",") if e.strip()}
+
+app = Flask(__name__)
+app.secret_key = APP_SECRET or secrets.token_hex(32)
+app.config.update(SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax",
+                  SESSION_COOKIE_SECURE=PUBLIC_BASE_URL.startswith("https://"),
+                  PERMANENT_SESSION_LIFETIME=14 * 86400, MAX_CONTENT_LENGTH=64 * 1024)
+
+_db = None
+
+# ---------------------------------------------------------------- small in-process caches
+# A warm serverless instance / gunicorn worker keeps these between requests. Money-moving paths
+# (checkout, price check before running a paid service) always read the database directly.
+CATALOG_TTL = 15      # prices + coin packs shown in /api/me
+ACCOUNT_TTL = 20      # CPM account snapshot (the slowest call: it talks to the game servers)
+_catalog = {"t": 0.0, "prices": None, "packs": None}
+_acct = {}            # uid -> (timestamp, payload)
+
+
+def catalog_invalidate():
+    _catalog["t"] = 0.0
+
+
+def account_invalidate(uid):
+    _acct.pop(int(uid), None)
+
+
+def catalog():
+    now = time.time()
+    if _catalog["prices"] is None or now - _catalog["t"] > CATALOG_TTL:
+        _catalog["prices"] = all_prices()
+        _catalog["packs"] = [{"id": r["id"], "price": int(r["price"]), "coins": int(r["coins"]), "money": int(r["money"])}
+                             for r in db().q("SELECT * FROM coin_packs WHERE active=1 ORDER BY sort")]
+        _catalog["t"] = now
+    return _catalog["prices"], _catalog["packs"]
+
+
+def db():
+    global _db
+    if _db is None:
+        if not DATABASE_URL:
+            raise RuntimeError("DATABASE_URL тохируулаагүй байна")
+        d = DB(DATABASE_URL)
+        d.init()
+        _db = d
+    return _db
+
+
+# ---------------------------------------------------------------- engine access
+def make_nuker():
+    from webnuker import WebNuker, make_fernet
+    return WebNuker(db(), make_fernet(APP_SECRET))
+
+
+def call_engine(uid, method, *args):
+    nk = make_nuker()
+    return asyncio.run(getattr(nk, method)(uid, *args))
+
+
+def max_money():
+    import cpm_engine
+    return cpm_engine.MAX_MONEY
+
+
+def max_coin():
+    import cpm_engine
+    return cpm_engine.MAX_COIN
+
+
+# ---------------------------------------------------------------- services
+# id, label, engine method, input fields
+SERVICES = [
+    ("w16", "W16 Engine", "unlock_w16", []),
+    ("horns", "Horns", "unlock_horns", []),
+    ("fuel", "Unlimited Fuel", "unlimited_fuel", []),
+    ("damage", "Disable Damage", "disable_damage", []),
+    ("smoke", "Smoke", "unlock_smoke", []),
+    ("rank", "King Rank", "set_rank", []),
+    ("fix", "Fix Account", "fix_account", []),
+    ("animations", "Unlock Animations", "unlock_animations", []),
+    ("wheels", "Unlock Wheels", "unlock_wheels", []),
+    ("houses", "Unlock Houses", "unlock_houses", []),
+    ("levels", "Complete Levels", "complete_all_levels", []),
+    ("ultimate", "Ultimate Unlock", "unlock_all_features", []),
+    ("change_id", "Change ID", "change_player_id", [("id", "text", "Шинэ ID")]),
+    ("money", "Add Money", "set_money", [("amount", "number", "Money хэмжээ")]),
+    ("coin", "Add Coins (custom)", "set_coin", [("amount", "number", "Coin хэмжээ")]),
+    ("change_email", "Change Email", "change_email",
+     [("new_email", "email", "Шинэ имэйл"), ("password", "password", "Одоогийн нууц үг")]),
+    ("change_pass", "Change Password", "change_password",
+     [("new_password", "password", "Шинэ нууц үг"), ("password", "password", "Одоогийн нууц үг")]),
+]
+SVC = {s[0]: s for s in SERVICES}
+KEY_ONLY = {"coin"}  # custom coin amounts are only for key holders / admins; everyone else buys packs
+
+
+def safe_eq(a, b):
+    return hmac.compare_digest(str(a).encode("utf-8"), str(b).encode("utf-8"))
+
+
+def jerr(msg, code=400, **extra):
+    return jsonify(dict(error=msg, **extra)), code
+
+
+def clean_params(sid, p, uid):
+    p = p or {}
+    try:
+        if sid == "change_id":
+            v = str(p.get("id", "")).strip()
+            if not re.fullmatch(r"[A-Za-z0-9]{1,20}", v):
+                raise ValueError("ID нь 1-20 үсэг/тооноос бүрдэнэ.")
+            return (v,)
+        if sid in ("money", "coin"):
+            lim = max_money() if sid == "money" else max_coin()
+            n = int(re.sub(r"[^\d]", "", str(p.get("amount", ""))) or "x")
+            if n < 0 or n > lim:
+                raise ValueError("0-ээс %s хүртэл тоо оруулна уу." % format(lim, ","))
+            return (n,)
+        if sid in ("change_email", "change_pass"):
+            td = make_nuker().get_token_data(uid)
+            cur = str(p.get("password", ""))
+            if not td or not td.get("password") or not safe_eq(cur, td["password"]):
+                raise ValueError("Одоогийн нууц үг буруу байна.")
+            if sid == "change_email":
+                v = str(p.get("new_email", "")).strip()
+                if not re.fullmatch(r"[^@\s]{1,64}@[^@\s]{1,120}\.[^@\s]{2,20}", v):
+                    raise ValueError("Имэйл буруу байна.")
+                return (v,)
+            v = str(p.get("new_password", ""))
+            if len(v) < 6 or len(v) > 64:
+                raise ValueError("Шинэ нууц үг 6-64 тэмдэгттэй байна.")
+            return (v,)
+    except ValueError as e:
+        raise ValueError(str(e) if str(e) and not str(e).startswith("invalid literal") else "Утга буруу байна.")
+    return ()
+
+
+def price_of(sid):
+    r = db().q1("SELECT price FROM service_prices WHERE service=%s", (sid,))
+    return int(r["price"]) if r else 0
+
+
+def all_prices():
+    return {r["service"]: int(r["price"]) for r in db().q("SELECT service,price FROM service_prices")}
+
+
+def credits_of(uid):
+    return {r["service"]: int(r["n"]) for r in db().q("SELECT service,n FROM credits WHERE uid=%s AND n>0", (uid,))}
+
+
+def credit_take(uid, sid):
+    return db().x("UPDATE credits SET n=n-1 WHERE uid=%s AND service=%s AND n>0", (uid, sid)) == 1
+
+
+CREDIT_SQL = ("INSERT INTO credits(uid,service,n) VALUES(%s,%s,1) "
+              "ON CONFLICT(uid,service) DO UPDATE SET n=credits.n+1")
+
+
+def credit_add(uid, sid):
+    db().x(CREDIT_SQL, (uid, sid))
+
+
+# ---------------------------------------------------------------- users / sessions
+def uid_from_firebase(fuid):
+    return int(hashlib.sha256(fuid.encode()).hexdigest()[:14], 16)
+
+
+def session_ok(u):
+    """False when the admin revoked this user's sessions after this browser logged in."""
+    iat = int((session.get("iats") or {}).get(str(u["uid"]), 0))
+    return iat >= int(u.get("sess_after") or 0)
+
+
+def cur_user():
+    uid = session.get("uid")
+    if not uid:
+        return None
+    u = db().q1("SELECT * FROM users WHERE uid=%s", (uid,))
+    if not u or u["banned"] or not session_ok(u):
+        session.clear()
+        return None
+    return u
+
+
+def is_free(u):
+    return bool(u["free"]) or (u.get("email") or "").lower() in ADMIN_EMAILS
+
+
+def login_required(fn):
+    @wraps(fn)
+    def w(*a, **k):
+        u = cur_user()
+        if not u:
+            return jerr("Нэвтэрнэ үү.", 401)
+        return fn(u, *a, **k)
+    return w
+
+
+def admin_required(fn):
+    @wraps(fn)
+    def w(*a, **k):
+        if not session.get("admin"):
+            return jerr("Админ эрх шаардлагатай.", 401)
+        return fn(*a, **k)
+    return w
+
+
+def client_ip():
+    xff = request.headers.get("x-forwarded-for", "")
+    return (xff.split(",")[0].strip() or request.remote_addr or "?")[:64]
+
+
+def too_many_attempts(kind):
+    ip = kind + ":" + client_ip()
+    n = db().q1("SELECT COUNT(*) AS n FROM attempts WHERE ip=%s AND ts>%s", (ip, int(time.time()) - 600))
+    return int(n["n"]) >= 8
+
+
+def record_attempt(kind):
+    db().x("INSERT INTO attempts(ip,ts) VALUES(%s,%s)", (kind + ":" + client_ip(), int(time.time())))
+    if secrets.randbelow(50) == 0:  # keep the table (and the rate-limit query) small
+        db().x("DELETE FROM attempts WHERE ts<%s", (int(time.time()) - 3600,))
+
+
+@app.before_request
+def csrf_guard():
+    if request.method == "POST" and request.path != "/webhooks/wire":
+        if request.headers.get("X-Requested-With") != "fetch" or not request.is_json:
+            return jerr("Хүсэлт буруу байна.", 403)
+
+
+@app.after_request
+def secure_headers(r):
+    r.headers["X-Content-Type-Options"] = "nosniff"
+    r.headers["X-Frame-Options"] = "DENY"
+    r.headers["Referrer-Policy"] = "same-origin"
+    r.headers.setdefault("Cache-Control", "no-store")  # API + auth responses; pages/assets set their own
+    r.headers["Content-Security-Policy"] = ("default-src 'self'; style-src 'self' 'unsafe-inline'; "
+                                            "script-src 'self'; img-src 'self' data:; "
+                                            "frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
+    return r
+
+
+@app.errorhandler(Exception)
+def on_error(e):
+    from werkzeug.exceptions import HTTPException
+    if isinstance(e, HTTPException):
+        return jerr(e.description, e.code)
+    app.logger.exception("unhandled")
+    return jerr("Серверийн алдаа гарлаа. Дахин оролдоно уу.", 500)
+
+
+# ---------------------------------------------------------------- pages
+def _page(html, etag):
+    """HTML shell: always revalidated (so deploys show up at once) but answered with a tiny 304."""
+    r = Response(html, mimetype="text/html")
+    r.set_etag(etag)
+    r.headers["Cache-Control"] = "no-cache"
+    return r.make_conditional(request)
+
+
+@app.get("/")
+def index():
+    return _page(pages.INDEX_HTML, pages.INDEX_ETAG)
+
+
+@app.get("/admin")
+def admin_page():
+    r = _page(pages.ADMIN_HTML, pages.ADMIN_ETAG)
+    r.headers["X-Robots-Tag"] = "noindex"
+    return r
+
+
+@app.get("/assets/<name>")
+def asset(name):
+    """Content-hashed CSS/JS: the URL changes whenever the file does, so it can be cached forever."""
+    a = pages.ASSETS.get(name)
+    if not a:
+        return jerr("Not found", 404)
+    use_gz = "gzip" in request.headers.get("Accept-Encoding", "")
+    r = Response(a["gz"] if use_gz else a["raw"], mimetype=a["mime"].split(";")[0])
+    r.headers["Content-Type"] = a["mime"]
+    if use_gz:
+        r.headers["Content-Encoding"] = "gzip"
+    r.headers["Vary"] = "Accept-Encoding"
+    r.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+    return r
+
+
+@app.get("/healthz")
+def healthz():
+    return jsonify(ok=True)
+
+
+# ---------------------------------------------------------------- auth
+@app.post("/api/login")
+def api_login():
+    if too_many_attempts("login"):
+        return jerr("Хэт олон оролдлого. 10 минутын дараа дахин оролдоно уу.", 429)
+    d = request.get_json(silent=True) or {}
+    email = str(d.get("email", "")).strip()
+    password = str(d.get("password", ""))
+    if not email or not password or len(email) > 200 or len(password) > 200:
+        return jerr("Имэйл болон нууц үгээ оруулна уу.")
+    nk = make_nuker()
+    res = asyncio.run(nk.account_login(email, password))
+    if not res or not res.get("ok"):
+        record_attempt("login")
+        msg = (res or {}).get("message", "")
+        if "NETWORK" in msg:
+            return jerr("CPM сервертэй холбогдож чадсангүй. Дахин оролдоно уу.", 502)
+        return jerr("Имэйл эсвэл нууц үг буруу байна.", 401)
+    fuid = res.get("firebase_uid", "")
+    if not fuid:
+        return jerr("Нэвтрэлт амжилтгүй.", 502)
+    uid = uid_from_firebase(fuid)
+    existing = db().q1("SELECT banned FROM users WHERE uid=%s", (uid,))
+    if existing and existing["banned"]:
+        return jerr("Энэ аккаунт хаагдсан байна.", 403)
+    nk.save_token(uid, res["auth"], email, password, res.get("refresh_token", ""), fuid)
+    now = int(time.time())
+    db().x("INSERT INTO users(uid,email,firebase_uid,created_at,last_login) VALUES(%s,%s,%s,%s,%s) "
+           "ON CONFLICT(uid) DO UPDATE SET email=excluded.email,last_login=excluded.last_login",
+           (uid, email, fuid, now, now))
+    linked = [x for x in (session.get("linked") or []) if str(x) != str(uid)]
+    iats = dict(session.get("iats") or {})
+    iats[str(uid)] = now
+    session.clear()
+    session["uid"] = uid
+    session["linked"] = ([uid] + linked)[:5]
+    session["iats"] = {k: v for k, v in iats.items() if k in {str(x) for x in session["linked"]}}
+    session.permanent = True
+    db().audit(uid, "login", email)
+    return jsonify(ok=True)
+
+
+@app.post("/api/logout")
+def api_logout():
+    session.clear()
+    return jsonify(ok=True)
+
+
+def linked_accounts():
+    """Accounts this browser session has logged into with a password (max 5)."""
+    out = []
+    for x in session.get("linked") or []:
+        r = db().q1("SELECT uid,email,name,banned,sess_after FROM users WHERE uid=%s", (x,))
+        if r and not r["banned"] and session_ok(r):
+            out.append(r)
+    return out
+
+
+@app.get("/api/accounts")
+@login_required
+def api_accounts(u):
+    cur = str(u["uid"])
+    return jsonify(accounts=[{"uid": str(r["uid"]), "email": r["email"], "name": r.get("name") or "",
+                              "current": str(r["uid"]) == cur} for r in linked_accounts()])
+
+
+@app.post("/api/switch")
+@login_required
+def api_switch(u):
+    target = str((request.get_json(silent=True) or {}).get("uid", ""))
+    for r in linked_accounts():
+        if str(r["uid"]) == target:
+            session["uid"] = r["uid"]
+            session.permanent = True
+            return jsonify(ok=True)
+    return jerr("Энэ аккаунт нэвтэрсэн жагсаалтад алга. Дахин нэвтэрнэ үү.", 404)
+
+
+@app.get("/api/me")
+def api_me():
+    u = cur_user()
+    if not u:
+        return jsonify(logged_in=False)
+    prices, packs = catalog()
+    free = is_free(u)
+    services = []
+    for sid, label, _m, fields in SERVICES:
+        if sid in KEY_ONLY and not free:
+            continue
+        services.append({"id": sid, "label": label, "price": 0 if free else prices.get(sid, 0),
+                         "fields": [{"name": n, "type": t, "label": l} for n, t, l in fields]})
+    po = db().q1("SELECT id FROM orders WHERE uid=%s AND status IN ('pending','paid') AND created_at>%s "
+                 "ORDER BY created_at DESC LIMIT 1", (u["uid"], int(time.time()) - 6 * 3600))
+    return jsonify(logged_in=True, email=u["email"], name=u["name"], free=free,
+                   services=services, packs=packs, credits=credits_of(u["uid"]),
+                   pending_order=po["id"] if po else None)
+
+
+@app.get("/api/account")
+@login_required
+def api_account(u):
+    uid = int(u["uid"])
+    hit = _acct.get(uid)
+    if hit and not request.args.get("fresh") and time.time() - hit[0] < ACCOUNT_TTL:
+        return jsonify(hit[1])
+    try:
+        info = call_engine(uid, "get_account_info")
+    except Exception:
+        app.logger.exception("account info")
+        return jerr("Аккаунтын мэдээлэл авч чадсангүй.", 502)
+    if not info or not info.get("ok"):
+        return jerr("Аккаунтын мэдээлэл авч чадсангүй. Дахин нэвтэрнэ үү.", 502)
+    name = str(info.get("name", ""))[:60]
+    if name != (u.get("name") or ""):  # only write when it actually changed
+        db().x("UPDATE users SET name=%s WHERE uid=%s", (name, uid))
+    out = dict(ok=True, name=info.get("name"), money=info.get("money", 0), coin=info.get("coin", 0),
+               local_id=info.get("localID"), cars=info.get("cars", 0), email=info.get("email"))
+    if len(_acct) > 500:
+        _acct.clear()
+    _acct[uid] = (time.time(), out)
+    return jsonify(out)
+
+
+@app.post("/api/redeem")
+@login_required
+def api_redeem(u):
+    key = str((request.get_json(silent=True) or {}).get("key", "")).strip().upper()
+    if not re.fullmatch(r"[A-Z0-9@_\-]{4,60}", key):
+        return jerr("Key буруу байна.")
+    if too_many_attempts("key"):
+        return jerr("Хэт олон оролдлого. Түр хүлээнэ үү.", 429)
+    res = redeem_key(u["uid"], key)
+    if res != "ok":
+        record_attempt("key")
+        return jerr("Key буруу байна." if res == "missing" else "Энэ key-ийн account-ын хязгаарт хүрсэн байна.")
+    db().audit(u["uid"], "key", key)
+    return jsonify(ok=True)
+
+
+def redeem_key(uid, key):
+    """One key may be activated on several accounts (access_keys.max_uses, 0 = unlimited).
+    Row-locked so two accounts racing for the last slot cannot both get it."""
+    with db().tx() as t:
+        rows = t.execute("SELECT access_key,max_uses FROM access_keys WHERE access_key=%s"
+                         + ("" if t.is_sqlite else " FOR UPDATE"), (key,))[0]
+        if not rows:
+            return "missing"
+        mx = rows[0]["max_uses"]
+        mx = 1 if mx is None else int(mx)
+        if not t.execute("SELECT 1 FROM key_uses WHERE access_key=%s AND uid=%s", (key, uid))[0]:
+            used = int(t.execute("SELECT COUNT(*) AS n FROM key_uses WHERE access_key=%s", (key,))[0][0]["n"])
+            if mx != 0 and used >= mx:
+                return "full"
+            now = int(time.time())
+            t.execute("INSERT INTO key_uses(access_key,uid,ts) VALUES(%s,%s,%s)", (key, uid, now))
+            t.execute("UPDATE access_keys SET used_by=COALESCE(used_by,%s),used_at=COALESCE(used_at,%s) WHERE access_key=%s",
+                      (uid, now, key))
+        t.execute("UPDATE users SET free=1 WHERE uid=%s", (uid,))
+    return "ok"
+
+
+# ---------------------------------------------------------------- services
+@app.post("/api/service/run")
+@login_required
+def api_service_run(u):
+    d = request.get_json(silent=True) or {}
+    sid = str(d.get("service", ""))
+    if sid not in SVC:
+        return jerr("Үйлчилгээ олдсонгүй.", 404)
+    uid = u["uid"]
+    free = is_free(u)
+    if sid in KEY_ONLY and not free:
+        return jerr("Coin-г багцаар авна уу.", 403)
+    try:
+        args = clean_params(sid, d.get("params"), uid)
+    except ValueError as e:
+        return jerr(str(e))
+    price = 0 if free else price_of(sid)
+    consumed = False
+    if price > 0:
+        if not credit_take(uid, sid):
+            return jerr("Төлбөр шаардлагатай.", 402, need_payment=True, price=price)
+        consumed = True
+    try:
+        res = call_engine(uid, SVC[sid][2], *args)
+    except Exception as e:
+        app.logger.exception("service failed")
+        res = {"ok": False, "message": "Алдаа: %s" % str(e)[:120]}
+    account_invalidate(uid)
+    ok = bool(res and res.get("ok"))
+    if consumed and not ok:
+        credit_add(uid, sid)  # automatic refund of the paid use
+    if ok and sid == "change_email":
+        db().x("UPDATE users SET email=%s WHERE uid=%s", (args[0], uid))
+    db().audit(uid, "service:" + sid, "ok" if ok else (res or {}).get("message", "fail"))
+    msg = str((res or {}).get("message", ""))[:600]
+    return jsonify(ok=ok, message=msg, refunded=bool(consumed and not ok), credits=credits_of(uid))
+
+
+# ---------------------------------------------------------------- orders
+def get_order(oid):
+    return db().q1("SELECT * FROM orders WHERE id=%s", (oid,))
+
+
+def back_url(oid):
+    base = PUBLIC_BASE_URL or request.host_url.rstrip("/")
+    return "%s/?order=%s" % (base, oid)
+
+
+def pay_of(oid):
+    o = get_order(oid)
+    try:
+        return json.loads(o["pay_data"]) if o and o.get("pay_data") else None
+    except ValueError:
+        return None
+
+
+def new_checkout(u, kind, item, amount, payload, label):
+    uid = u["uid"]
+    for o in db().q("SELECT * FROM orders WHERE uid=%s AND kind=%s AND item=%s AND amount=%s AND status='pending' "
+                    "AND created_at>%s ORDER BY created_at DESC",
+                    (uid, kind, item, amount, int(time.time()) - 600)):
+        if (o["url"] or o.get("pay_data")) and o["payload"] == json.dumps(payload, sort_keys=True):
+            return o["id"], o["url"]
+    oid = secrets.token_urlsafe(12)
+    db().x("INSERT INTO orders(id,uid,kind,item,amount,status,payload,created_at) VALUES(%s,%s,%s,%s,%s,'pending',%s,%s)",
+           (oid, uid, kind, item, amount, json.dumps(payload, sort_keys=True), int(time.time())))
+    try:
+        pi_id, url = payments.create_checkout(
+            oid, amount, "ARHAT CPM %s" % label, back_url(oid),
+            {"uid": str(uid), "kind": kind, "item": item}
+        )
+        pay = {"provider": "wire"}
+    except Exception as e:
+        db().x("UPDATE orders SET status='error',error=%s WHERE id=%s", (str(e)[:300], oid))
+        raise
+    db().x("UPDATE orders SET pi_id=%s,url=%s,pay_data=%s WHERE id=%s",
+           (pi_id, url, json.dumps(pay) if pay else None, oid))
+    return oid, url
+
+
+@app.post("/api/coin/buy")
+@login_required
+def api_coin_buy(u):
+    pid = str((request.get_json(silent=True) or {}).get("pack", ""))
+    p = db().q1("SELECT * FROM coin_packs WHERE id=%s AND active=1", (pid,))
+    if not p:
+        return jerr("Багц олдсонгүй.", 404)
+    payload = {"coins": int(p["coins"]), "money": int(p["money"])}
+    try:
+        oid, url = new_checkout(u, "coin", pid, int(p["price"]), payload, "coin %s" % p["coins"])
+    except Exception:
+        app.logger.exception("checkout")
+        return jerr("Төлбөрийн хуудас үүсгэж чадсангүй. Түр хүлээгээд дахин оролдоно уу.", 502)
+    return jsonify(ok=True, order=oid, url=url, qpay=pay_of(oid))
+
+
+@app.post("/api/service/buy")
+@login_required
+def api_service_buy(u):
+    sid = str((request.get_json(silent=True) or {}).get("service", ""))
+    if sid not in SVC or sid in KEY_ONLY:
+        return jerr("Үйлчилгээ олдсонгүй.", 404)
+    price = price_of(sid)
+    if is_free(u) or price <= 0:
+        return jerr("Энэ үйлчилгээ төлбөргүй.")
+    try:
+        oid, url = new_checkout(u, "service", sid, price, {}, SVC[sid][1])
+    except Exception:
+        app.logger.exception("checkout")
+        return jerr("Төлбөрийн хуудас үүсгэж чадсангүй. Түр хүлээгээд дахин оролдоно уу.", 502)
+    return jsonify(ok=True, order=oid, url=url, qpay=pay_of(oid))
+
+
+def take_lease(oid):
+    now = int(time.time())
+    return db().x("UPDATE orders SET lease=%s WHERE id=%s AND status='paid' AND (lease IS NULL OR lease<%s)",
+                  (now + 90, oid, now)) == 1
+
+
+def fulfil(o):
+    """Idempotent: safe to call repeatedly; only one caller holds the lease."""
+    if not take_lease(o["id"]):
+        return
+    account_invalidate(o["uid"])
+    try:
+        payload = json.loads(o["payload"] or "{}")
+        if o["kind"] == "service":
+            with db().tx() as t:
+                t.execute(CREDIT_SQL, (o["uid"], o["item"]))
+                _, n = t.execute("UPDATE orders SET status='done',lease=NULL,error=NULL WHERE id=%s AND status='paid'",
+                                 (o["id"],))
+                if n != 1:
+                    raise RuntimeError("order state changed")
+            return
+        if o["kind"] == "coin":
+            # Credit the game account only after settle() has verified Wire status=succeeded.
+            # The absolute target values below make retries safe if a request is interrupted.
+            info = call_engine(o["uid"], "get_account_info")
+            if not info or not info.get("ok"):
+                raise RuntimeError("Аккаунтын мэдээлэл авч чадсангүй. Дахин нэвтэрч ороод 'Дахин оролдох' дарна уу.")
+            if not payload.get("coin_done"):
+                if "coin_after" not in payload:  # fix the target first: a retry after a crash sets the same absolute value
+                    cur = int(info.get("coin", 0))
+                    payload.update(coin_before=cur, coin_after=min(cur + int(payload.get("coins", 0)), max_coin()))
+                    db().x("UPDATE orders SET payload=%s WHERE id=%s", (json.dumps(payload, sort_keys=True), o["id"]))
+                r = call_engine(o["uid"], "set_coin", int(payload["coin_after"]))
+                if not (r and r.get("ok")):
+                    raise RuntimeError("Coin нэмж чадсангүй: %s" % (r or {}).get("message", "Unknown"))
+                payload.update(coin_done=True)
+                db().x("UPDATE orders SET payload=%s WHERE id=%s", (json.dumps(payload, sort_keys=True), o["id"]))
+            if int(payload.get("money", 0)) and not payload.get("money_done"):
+                if "money_after" not in payload:
+                    curm = int(info.get("money", 0))
+                    payload.update(money_before=curm, money_after=min(curm + int(payload["money"]), max_money()))
+                    db().x("UPDATE orders SET payload=%s WHERE id=%s", (json.dumps(payload, sort_keys=True), o["id"]))
+                r = call_engine(o["uid"], "set_money", int(payload["money_after"]))
+                if not (r and r.get("ok")):
+                    raise RuntimeError("Money нэмж чадсангүй: %s" % (r or {}).get("message", "Unknown"))
+                payload.update(money_done=True)
+                db().x("UPDATE orders SET payload=%s WHERE id=%s", (json.dumps(payload, sort_keys=True), o["id"]))
+            db().x("UPDATE orders SET status='done',lease=NULL,error=NULL WHERE id=%s AND status='paid'", (o["id"],))
+            db().audit(o["uid"], "coin", "%s coin" % payload.get("coins"))
+            return
+        raise RuntimeError("unknown order kind")
+    except Exception as e:
+        app.logger.exception("fulfil failed")
+        db().x("UPDATE orders SET error=%s,lease=NULL WHERE id=%s", (str(e)[:300], o["id"]))
+
+
+def settle(oid):
+    o = get_order(oid)
+    if not o:
+        return None
+    if o["status"] == "pending" and o["pi_id"]:
+        if time.time() - o["created_at"] > 6 * 3600:
+            db().x("UPDATE orders SET status='expired' WHERE id=%s AND status='pending'", (oid,))
+            return get_order(oid)
+        try:
+            paid = payments.check_paid(o["pi_id"], o["amount"])
+        except payments.Mismatch as e:
+            db().x("UPDATE orders SET status='mismatch',error=%s WHERE id=%s AND status='pending'", (str(e)[:200], oid))
+            db().audit(o["uid"], "mismatch", oid)
+            return get_order(oid)
+        except Exception as e:
+            app.logger.exception("wire check")
+            db().x("UPDATE orders SET error=%s WHERE id=%s AND status='pending'", (("check: " + str(e))[:200], oid))
+            return o
+        if paid:
+            db().x("UPDATE orders SET status='paid',paid_at=%s WHERE id=%s AND status='pending'", (int(time.time()), oid))
+        o = get_order(oid)
+    if o["status"] == "paid":
+        fulfil(o)
+        o = get_order(oid)
+    return o
+
+
+def order_view(o):
+    payload = json.loads(o["payload"] or "{}")
+    return {"id": o["id"], "kind": o["kind"], "item": o["item"], "amount": int(o["amount"]),
+            "status": o["status"], "error": o["error"], "url": (o["url"] or None) if o["status"] == "pending" else None,
+            "qpay": pay_of(o["id"]) if o["status"] == "pending" else None,
+            "coin_before": payload.get("coin_before"), "coin_after": payload.get("coin_after"),
+            "money_before": payload.get("money_before"), "money_after": payload.get("money_after")}
+
+
+@app.get("/api/order/<oid>")
+@login_required
+def api_order(u, oid):
+    o = get_order(oid)
+    if not o or o["uid"] != u["uid"]:
+        return jerr("Захиалга олдсонгүй.", 404)
+    return jsonify(order_view(settle(oid)))
+
+
+@app.post("/api/order/<oid>/retry")
+@login_required
+def api_order_retry(u, oid):
+    o = get_order(oid)
+    if not o or o["uid"] != u["uid"]:
+        return jerr("Захиалга олдсонгүй.", 404)
+    return jsonify(order_view(settle(oid)))
+
+
+@app.get("/webhooks/qpay/<oid>")
+def qpay_webhook(oid):
+    # QPay calls this after payment. Nothing in the request is trusted: settle() asks QPay itself.
+    if get_order(oid):
+        settle(oid)
+    return "SUCCESS", 200
+
+
+@app.post("/webhooks/wire")
+def wire_webhook():
+    raw = request.get_data(cache=False, as_text=False)
+    if not payments.verify_signature(raw, request.headers.get("WirePayment-Signature", "")):
+        return "bad signature", 400
+    try:
+        ev = json.loads(raw.decode("utf-8"))
+    except (ValueError, UnicodeDecodeError):
+        return "bad json", 400
+    if ev.get("type") != "payment_intent.succeeded":
+        return "", 200
+    pi_id = (ev.get("data") or {}).get("id")
+    o = db().q1("SELECT id FROM orders WHERE pi_id=%s", (pi_id,)) if pi_id else None
+    if not o:
+        return "order not found", 404
+    settle(o["id"])
+    return "", 200
+
+
+# ---------------------------------------------------------------- admin
+@app.post("/admin/api/login")
+def admin_login():
+    if too_many_attempts("admin"):
+        return jerr("Хэт олон оролдлого.", 429)
+    pw = str((request.get_json(silent=True) or {}).get("password", ""))
+    if not ADMIN_PASSWORD or not safe_eq(pw, ADMIN_PASSWORD):
+        record_attempt("admin")
+        return jerr("Нууц үг буруу.", 401)
+    session["admin"] = True
+    session.permanent = True
+    return jsonify(ok=True)
+
+
+@app.post("/admin/api/logout")
+def admin_logout():
+    session.pop("admin", None)
+    return jsonify(ok=True)
+
+
+@app.get("/admin/api/state")
+@admin_required
+def admin_state():
+    prices = all_prices()
+    services = [{"id": s[0], "label": s[1], "price": prices.get(s[0], 0)} for s in SERVICES if s[0] not in KEY_ONLY]
+    packs = [{"id": r["id"], "price": int(r["price"]), "coins": int(r["coins"]), "money": int(r["money"]),
+              "active": int(r["active"])} for r in db().q("SELECT * FROM coin_packs ORDER BY sort")]
+    keys = db().q("SELECT k.access_key,k.created_at,k.used_by,k.used_at,COALESCE(k.max_uses,1) AS max_uses,"
+                  "(SELECT COUNT(*) FROM key_uses u WHERE u.access_key=k.access_key) AS uses "
+                  "FROM access_keys k ORDER BY k.created_at DESC LIMIT 200")
+    users = db().q("SELECT uid,email,name,free,banned,last_login FROM users ORDER BY last_login DESC LIMIT 300")
+    for _u in users:
+        _u["uid"] = str(_u["uid"])  # 56-bit ids lose precision as JS numbers
+    orders = db().q("SELECT id,uid,kind,item,amount,status,error,created_at FROM orders ORDER BY created_at DESC LIMIT 200")
+    total = db().q1("SELECT COALESCE(SUM(amount),0) AS s, COUNT(*) AS n FROM orders WHERE status IN ('paid','done')")
+    day = db().q1("SELECT COALESCE(SUM(amount),0) AS s FROM orders WHERE status IN ('paid','done') AND paid_at>%s",
+                  (int(time.time()) - 86400,))
+    cnt = db().q1("SELECT (SELECT COUNT(*) FROM users) AS u, "
+                  "(SELECT COUNT(*) FROM orders WHERE status='paid') AS stuck, "
+                  "(SELECT COUNT(*) FROM orders WHERE status='pending') AS pending, "
+                  "(SELECT COUNT(*) FROM access_keys k WHERE COALESCE(k.max_uses,1)=0 OR "
+                  "(SELECT COUNT(*) FROM key_uses u WHERE u.access_key=k.access_key)<COALESCE(k.max_uses,1)) AS keys_free")
+    return jsonify(services=services, packs=packs, keys=keys, users=users, orders=orders,
+                   revenue=int(total["s"]), paid_orders=int(total["n"]), revenue_24h=int(day["s"]),
+                   users_total=int(cnt["u"]), stuck=int(cnt["stuck"]), pending=int(cnt["pending"]),
+                   keys_free=int(cnt["keys_free"]))
+
+
+@app.post("/admin/api/prices")
+@admin_required
+def admin_prices():
+    d = request.get_json(silent=True) or {}
+    sid = str(d.get("service", ""))
+    if sid not in SVC or sid in KEY_ONLY:
+        return jerr("Үйлчилгээ олдсонгүй.", 404)
+    try:
+        p = int(d.get("price"))
+        if p < 0 or p > 10_000_000:
+            raise ValueError
+    except (TypeError, ValueError):
+        return jerr("Үнэ 0-10,000,000 хооронд байна.")
+    db().x("INSERT INTO service_prices(service,price) VALUES(%s,%s) "
+           "ON CONFLICT(service) DO UPDATE SET price=excluded.price", (sid, p))
+    catalog_invalidate()
+    return jsonify(ok=True)
+
+
+@app.post("/admin/api/pack")
+@admin_required
+def admin_pack():
+    d = request.get_json(silent=True) or {}
+    pid = str(d.get("id", ""))
+    try:
+        price, coins, money = int(d["price"]), int(d["coins"]), int(d.get("money", 0))
+        active = 1 if d.get("active", True) else 0
+        if price < 1 or price > 10_000_000 or coins < 1 or coins > max_coin() or money < 0 or money > max_money():
+            raise ValueError
+    except (KeyError, TypeError, ValueError):
+        return jerr("Утгууд буруу байна.")
+    if db().q1("SELECT id FROM coin_packs WHERE id=%s", (pid,)):
+        db().x("UPDATE coin_packs SET price=%s,coins=%s,money=%s,active=%s WHERE id=%s", (price, coins, money, active, pid))
+    else:
+        pid = "p" + secrets.token_hex(3)
+        n = db().q1("SELECT COALESCE(MAX(sort),0) AS m FROM coin_packs")["m"]
+        db().x("INSERT INTO coin_packs(id,sort,price,coins,money,active) VALUES(%s,%s,%s,%s,%s,%s)",
+               (pid, int(n) + 1, price, coins, money, active))
+    catalog_invalidate()
+    return jsonify(ok=True)
+
+
+@app.post("/admin/api/keys/create")
+@admin_required
+def admin_keys_create():
+    d = request.get_json(silent=True) or {}
+    try:
+        n = max(1, min(50, int(d.get("count", 1))))
+        uses = max(0, min(1000, int(d.get("uses", 1))))  # accounts per key, 0 = unlimited
+    except (TypeError, ValueError):
+        n, uses = 1, 1
+    keys = []
+    custom = str(d.get("custom", "")).strip().upper()
+    if custom:
+        if not re.fullmatch(r"[A-Z0-9@_\-]{4,60}", custom):
+            return jerr("Key: 4-60 тэмдэгт, зөвхөн A-Z, 0-9, @ _ - ашиглана.")
+        if db().q1("SELECT 1 AS x FROM access_keys WHERE access_key=%s", (custom,)):
+            return jerr("Ийм key аль хэдийн байна.")
+        db().x("INSERT INTO access_keys(access_key,created_at,max_uses) VALUES(%s,%s,%s)", (custom, int(time.time()), uses))
+        return jsonify(ok=True, keys=[custom])
+    for _ in range(n):
+        k = "ARHAT-" + secrets.token_hex(6).upper()
+        db().x("INSERT INTO access_keys(access_key,created_at,max_uses) VALUES(%s,%s,%s)", (k, int(time.time()), uses))
+        keys.append(k)
+    return jsonify(ok=True, keys=keys)
+
+
+@app.post("/admin/api/keys/delete")
+@admin_required
+def admin_keys_delete():
+    k = str((request.get_json(silent=True) or {}).get("key", "")).strip().upper()
+    if db().q1("SELECT 1 AS x FROM key_uses WHERE access_key=%s", (k,)):
+        return jerr("Ашиглагдсан key-г устгах боломжгүй.")
+    n = db().x("DELETE FROM access_keys WHERE access_key=%s", (k,))
+    return jsonify(ok=n == 1)
+
+
+@app.post("/admin/api/keys/limit")
+@admin_required
+def admin_keys_limit():
+    d = request.get_json(silent=True) or {}
+    k = str(d.get("key", "")).strip().upper()
+    try:
+        m = int(d.get("max_uses"))
+        if m < 0 or m > 1000:
+            raise ValueError
+    except (TypeError, ValueError):
+        return jerr("Хязгаар 0-1000 (0 = хязгааргүй).")
+    n = db().x("UPDATE access_keys SET max_uses=%s WHERE access_key=%s", (m, k))
+    return jsonify(ok=n == 1)
+
+
+@app.post("/admin/api/user")
+@admin_required
+def admin_user():
+    d = request.get_json(silent=True) or {}
+    try:
+        uid = int(d["uid"])
+    except (KeyError, TypeError, ValueError):
+        return jerr("uid буруу.")
+    if "free" in d:
+        db().x("UPDATE users SET free=%s WHERE uid=%s", (1 if d["free"] else 0, uid))
+    if "banned" in d:
+        db().x("UPDATE users SET banned=%s WHERE uid=%s", (1 if d["banned"] else 0, uid))
+    return jsonify(ok=True)
+
+
+@app.post("/admin/api/user/revoke")
+@admin_required
+def admin_user_revoke():
+    try:
+        uid = int((request.get_json(silent=True) or {})["uid"])
+    except (KeyError, TypeError, ValueError):
+        return jerr("uid буруу.")
+    # drop the stored CPM token/password and invalidate every browser session of this user
+    db().x("DELETE FROM cpm_tokens WHERE uid=%s", (uid,))
+    db().x("UPDATE users SET sess_after=%s WHERE uid=%s", (int(time.time()) + 1, uid))
+    account_invalidate(uid)
+    db().audit(uid, "admin_revoke", "token revoked")
+    return jsonify(ok=True)
+
+
+@app.post("/admin/api/user/delete")
+@admin_required
+def admin_user_delete():
+    try:
+        uid = int((request.get_json(silent=True) or {})["uid"])
+    except (KeyError, TypeError, ValueError):
+        return jerr("uid буруу.")
+    # orders and audit rows are kept as payment records
+    for sql in ("DELETE FROM cpm_tokens WHERE uid=%s", "DELETE FROM credits WHERE uid=%s", "DELETE FROM users WHERE uid=%s"):
+        db().x(sql, (uid,))
+    account_invalidate(uid)
+    db().audit(uid, "admin_delete", "user deleted")
+    return jsonify(ok=True)
+
+
+@app.post("/admin/api/order/diag")
+@admin_required
+def admin_order_diag():
+    """Ask the payment provider directly what it thinks of this order, then re-run settle()."""
+    oid = str((request.get_json(silent=True) or {}).get("id", ""))
+    o = get_order(oid)
+    if not o:
+        return jerr("Захиалга олдсонгүй.", 404)
+    info = {"provider": (pay_of(oid) or {}).get("provider", "wire"), "pi_id": o["pi_id"]}
+    try:
+        if info["provider"] == "wire" and o["pi_id"]:
+            pi = payments.wire("GET", "/payment_intents/%s" % o["pi_id"])
+            for k in ("status", "amount", "currency", "last_payment_error", "cancellation_reason"):
+                if k in pi:
+                    info[k] = pi[k]
+            info["keys"] = sorted(pi.keys())[:25]
+    except Exception as e:
+        info["error"] = str(e)[:300]
+    o2 = settle(oid)
+    return jsonify(ok=True, info=info, order=order_view(o2) if o2 else None)
+
+
+@app.post("/admin/api/order/retry")
+@admin_required
+def admin_order_retry():
+    oid = str((request.get_json(silent=True) or {}).get("id", ""))
+    db().x("UPDATE orders SET lease=NULL WHERE id=%s AND status='paid'", (oid,))
+    o = settle(oid)
+    return jsonify(ok=bool(o), order=order_view(o) if o else None)
+
+
+if __name__ == "__main__":
+    app.run(host="0.0.0.0", port=int(os.environ.get("PORT", "8080")))
