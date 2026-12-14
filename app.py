@@ -5,6 +5,7 @@ import json
 import os
 import re
 import secrets
+import threading
 import time
 from functools import wraps
 
@@ -44,6 +45,9 @@ CATALOG_TTL = 15      # prices + coin packs shown in /api/me
 ACCOUNT_TTL = 20      # CPM account snapshot (the slowest call: it talks to the game servers)
 _catalog = {"t": 0.0, "prices": None, "packs": None, "disc": None}
 _acct = {}            # uid -> (timestamp, payload)
+ACCOUNT_STALE_OK = 600   # if the game servers fail, show a snapshot up to 10 min old instead of an error
+ACCOUNT_MAX = 500
+_catalog_lock = threading.Lock()
 
 
 def catalog_invalidate():
@@ -56,12 +60,23 @@ def account_invalidate(uid):
 
 def catalog():
     now = time.time()
-    if _catalog["prices"] is None or now - _catalog["t"] > CATALOG_TTL:
-        _catalog["prices"] = all_prices()
-        _catalog["packs"] = [{"id": r["id"], "price": int(r["price"]), "coins": int(r["coins"]), "money": int(r["money"])}
-                             for r in db().q("SELECT * FROM coin_packs WHERE active=1 ORDER BY sort")]
-        _catalog["disc"] = get_discount()
-        _catalog["t"] = now
+    if _catalog["prices"] is not None and now - _catalog["t"] <= CATALOG_TTL:
+        return _catalog["prices"], _catalog["packs"]
+    with _catalog_lock:  # one request refreshes, the others reuse it (no thundering herd)
+        now = time.time()
+        if _catalog["prices"] is not None and now - _catalog["t"] <= CATALOG_TTL:
+            return _catalog["prices"], _catalog["packs"]
+        try:
+            _catalog["prices"] = all_prices()
+            _catalog["packs"] = [{"id": r["id"], "price": int(r["price"]), "coins": int(r["coins"]), "money": int(r["money"])}
+                                 for r in db().q("SELECT * FROM coin_packs WHERE active=1 ORDER BY sort")]
+            _catalog["disc"] = get_discount()
+            _catalog["t"] = now
+        except Exception:
+            if _catalog["prices"] is None:
+                raise
+            app.logger.warning("catalog refresh failed, serving the last good copy")
+            _catalog["t"] = now - CATALOG_TTL + 5  # retry in ~5 s instead of hammering the DB
     return _catalog["prices"], _catalog["packs"]
 
 
@@ -362,17 +377,19 @@ def on_error(e):
 
 
 # ---------------------------------------------------------------- pages
-def _page(html, etag):
+def _page(html, etag, cdn=False):
     """HTML shell: always revalidated (so deploys show up at once) but answered with a tiny 304."""
     r = Response(html, mimetype="text/html")
     r.set_etag(etag)
     r.headers["Cache-Control"] = "no-cache"
+    if cdn:  # static shell, no user data: safe for the CDN; Vercel purges it on every deploy
+        r.headers["Vercel-CDN-Cache-Control"] = "public, s-maxage=300, stale-while-revalidate=86400"
     return r.make_conditional(request)
 
 
 @app.get("/")
 def index():
-    return _page(pages.INDEX_HTML, pages.INDEX_ETAG)
+    return _page(pages.INDEX_HTML, pages.INDEX_ETAG, cdn=True)
 
 
 @app.get("/admin")
@@ -514,10 +531,13 @@ def api_account(u):
     hit = _acct.get(uid)
     if hit and not request.args.get("fresh") and time.time() - hit[0] < ACCOUNT_TTL:
         return jsonify(hit[1])
+    stale = hit[1] if hit and time.time() - hit[0] < ACCOUNT_STALE_OK else None
     try:
         info = call_engine(uid, "get_account_info")
     except Exception:
         app.logger.exception("account info")
+        if stale:
+            return jsonify(dict(stale, stale=True))
         return jerr("Аккаунтын мэдээлэл авч чадсангүй.", 502)
     if not info or not info.get("ok"):
         return jerr("Аккаунтын мэдээлэл авч чадсангүй. Дахин нэвтэрнэ үү.", 502)
@@ -526,8 +546,9 @@ def api_account(u):
         db().x("UPDATE users SET name=%s WHERE uid=%s", (name, uid))
     out = dict(ok=True, name=info.get("name"), money=info.get("money", 0), coin=info.get("coin", 0),
                local_id=info.get("localID"), cars=info.get("cars", 0), email=info.get("email"))
-    if len(_acct) > 500:
-        _acct.clear()
+    if len(_acct) >= ACCOUNT_MAX:  # evict the oldest quarter, keep the rest warm
+        for k, _ in sorted(_acct.items(), key=lambda kv: kv[1][0])[:ACCOUNT_MAX // 4]:
+            _acct.pop(k, None)
     _acct[uid] = (time.time(), out)
     return jsonify(out)
 

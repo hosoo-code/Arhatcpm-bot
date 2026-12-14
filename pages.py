@@ -211,6 +211,31 @@ background:radial-gradient(420px 420px at 15% 20%,rgba(56,189,248,.10),transpare
 .admin .pr{flex-wrap:wrap}.admin .pr .nm{flex:1 1 100%}.admin .pr input{flex:1;width:auto}
 }
 @media (min-width:700px){.admin .kpi.hero{grid-column:span 2}}
+:root{--bg:#0e1217;--card:#151b23;--card2:#1b222c;--line:#2b3340;--mut:#97a1b0;--acc:#ffc933;--acc-ink:#1a1400;--acc2:#5aa9ff;--glow:rgba(255,201,51,.07);--r:10px;--shadow:none;--plate:#f5f3ea;--plate-ink:#10151c;--paint:rgba(245,243,234,.7);--display:Bahnschrift,"DIN Alternate","Roboto Condensed","Arial Narrow",system-ui,sans-serif}
+@media (prefers-color-scheme:light){:root{--bg:#eef0f3;--card:#fff;--card2:#f6f7f9;--line:#d8dde5;--mut:#5a6473;--acc:#e0a800;--acc-ink:#1a1400;--acc2:#1f6fd1;--glow:rgba(224,168,0,.08);--plate:#fff;--paint:#c7ccd4}}
+body{background:var(--bg)}
+h1,h2,.brand,.price,.kpi b,.qamt{font-family:var(--display);letter-spacing:.2px}
+h1{font-size:30px;font-weight:800}
+header{border-bottom:2px dashed var(--line);margin-bottom:6px;padding-bottom:14px}
+.brand i{border-radius:5px;background:var(--plate);color:var(--plate-ink);border:2px solid var(--plate-ink);width:34px;height:26px;font-weight:800;font-size:13px}
+.brand span{color:var(--acc)}
+.card{border-radius:var(--r);background:var(--card)}
+input,select{border-radius:8px;background:var(--card2)}
+button{border-radius:8px;letter-spacing:.2px}
+button.warn{background:var(--acc2);color:#fff}
+.pack{border:0;border-radius:6px;padding:18px 24px;background:var(--card);box-shadow:inset 4px 0 0 var(--paint),inset -4px 0 0 var(--paint)}
+.pack:has(.tag.hot){box-shadow:inset 4px 0 0 var(--acc),inset -4px 0 0 var(--acc)}
+.pack:hover{box-shadow:inset 4px 0 0 var(--acc),inset -4px 0 0 var(--acc)}
+.price{display:inline-block;background:var(--plate);color:var(--plate-ink);border:2px solid var(--plate-ink);border-radius:6px;padding:0 10px;font-weight:800;font-size:24px;line-height:1.35;box-shadow:0 0 0 2px var(--plate)}
+.price s{color:#6b7280}
+.tag.hot{background:var(--acc);color:var(--acc-ink);border-radius:4px;font-weight:800}
+.per{color:var(--mut)}
+.admin .kpi.hero{background:var(--card);border-color:var(--line);border-left:4px solid var(--acc)}
+.admin .kpi.hero b{color:var(--tx)}
+.admin .atabs button.on{background:var(--acc);color:var(--acc-ink);box-shadow:none}
+.admin .card{background:var(--card)}
+.admin .badge{border-radius:4px}
+
 """
 
 APP_JS = r"""
