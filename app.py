@@ -98,6 +98,17 @@ def make_nuker():
     return WebNuker(db(), make_fernet(APP_SECRET))
 
 
+def seal(obj):
+    """Encrypt a small JSON value for storage inside an order (service inputs may contain passwords)."""
+    from webnuker import make_fernet
+    return make_fernet(APP_SECRET).encrypt(json.dumps(obj).encode()).decode()
+
+
+def unseal(token):
+    from webnuker import make_fernet
+    return json.loads(make_fernet(APP_SECRET).decrypt(token.encode()).decode())
+
+
 def call_engine(uid, method, *args):
     nk = make_nuker()
 
@@ -736,12 +747,18 @@ def pay_of(oid):
         return None
 
 
-def new_checkout(u, kind, item, amount, payload, label):
+def new_checkout(u, kind, item, amount, payload, label, match=None):
     uid = u["uid"]
     for o in db().q("SELECT * FROM orders WHERE uid=%s AND kind=%s AND item=%s AND amount=%s AND status='pending' "
                     "AND created_at>%s ORDER BY created_at DESC",
                     (uid, kind, item, amount, int(time.time()) - 600)):
-        if (o["url"] or o.get("pay_data")) and o["payload"] == json.dumps(payload, sort_keys=True):
+        same = o["payload"] == json.dumps(payload, sort_keys=True)
+        if not same and match:
+            try:
+                same = json.loads(o["payload"] or "{}").get(match) == payload.get(match)
+            except ValueError:
+                same = False
+        if (o["url"] or o.get("pay_data")) and same:
             return o["id"], o["url"]
     oid = secrets.token_urlsafe(12)
     db().x("INSERT INTO orders(id,uid,kind,item,amount,status,payload,created_at) VALUES(%s,%s,%s,%s,%s,'pending',%s,%s)",
@@ -834,8 +851,17 @@ def api_service_buy(u):
     price = sale(price_of(sid), get_discount())
     if is_free(u) or price <= 0:
         return jerr("Энэ үйлчилгээ төлбөргүй.")
+    payload, match = {}, None
+    params = (request.get_json(silent=True) or {}).get("params")
+    if params is not None:  # new flow: validate now, run automatically right after the payment is confirmed
+        try:
+            args = clean_params(sid, params, u["uid"])
+        except ValueError as e:
+            return jerr(str(e))
+        h = hashlib.sha256(json.dumps(list(args), sort_keys=True, default=str).encode()).hexdigest()[:24]
+        payload, match = {"run": seal({"args": list(args)}), "run_h": h}, "run_h"
     try:
-        oid, url = new_checkout(u, "service", sid, price, {}, SVC[sid][1])
+        oid, url = new_checkout(u, "service", sid, price, payload, SVC[sid][1], match=match)
     except Exception:
         app.logger.exception("checkout")
         return jerr("Төлбөрийн хуудас үүсгэж чадсангүй. Түр хүлээгээд дахин оролдоно уу.", 502)
@@ -881,6 +907,36 @@ def take_lease(oid):
                   (now + 90, oid, now)) == 1
 
 
+def run_paid_service(o, payload):
+    """Runs the service the customer already filled in, exactly once, as soon as the payment is confirmed.
+    If it cannot run, the paid use is kept as a credit so nothing is lost."""
+    uid, sid = o["uid"], o["item"]
+    if payload.get("started"):
+        # an earlier attempt died mid-call: never repeat a game change blindly, keep the paid use instead
+        credit_add(uid, sid)
+        payload.update(run="", ran=True, ok=False, message="Үр дүн тодорхойгүй байна. Төлсөн эрх нэмэгдлээ, аккаунтаа шалгаад шаардлагатай бол дахин ажиллуулна уу.")
+    else:
+        args = unseal(payload["run"])["args"]
+        payload["started"] = True
+        db().x("UPDATE orders SET payload=%s WHERE id=%s", (json.dumps(payload, sort_keys=True), o["id"]))
+        try:
+            res = call_engine(uid, SVC[sid][2], *args)
+        except Exception as e:
+            app.logger.exception("paid service failed")
+            res = {"ok": False, "message": "Алдаа: %s" % str(e)[:120]}
+        account_invalidate(uid)
+        ok = bool(res and res.get("ok"))
+        msg = str((res or {}).get("message", ""))[:300]
+        if ok and sid == "change_email":
+            db().x("UPDATE users SET email=%s WHERE uid=%s", (args[0], uid))
+        if not ok:
+            credit_add(uid, sid)  # paid but not applied -> the customer keeps the use
+        db().audit(uid, "service:" + sid, "paid-auto " + ("ok" if ok else msg or "fail"))
+        payload.update(run="", ran=True, ok=ok, message=msg)
+    db().x("UPDATE orders SET payload=%s,status='done',lease=NULL,error=NULL WHERE id=%s AND status='paid'",
+           (json.dumps(payload, sort_keys=True), o["id"]))
+
+
 def fulfil(o):
     """Idempotent: safe to call repeatedly; only one caller holds the lease."""
     if not take_lease(o["id"]):
@@ -888,6 +944,9 @@ def fulfil(o):
     account_invalidate(o["uid"])
     try:
         payload = json.loads(o["payload"] or "{}")
+        if o["kind"] == "service" and payload.get("run"):
+            run_paid_service(o, payload)
+            return
         if o["kind"] == "service":
             with db().tx() as t:
                 t.execute(CREDIT_SQL, (o["uid"], o["item"]))
@@ -941,7 +1000,8 @@ def order_view(o):
             "status": o["status"], "error": o["error"], "url": (o["url"] or None) if o["status"] == "pending" else None,
             "qpay": pay_of(o["id"]) if o["status"] == "pending" else None,
             "coin_before": payload.get("coin_before"), "coin_after": payload.get("coin_after"),
-            "money_before": payload.get("money_before"), "money_after": payload.get("money_after")}
+            "money_before": payload.get("money_before"), "money_after": payload.get("money_after"),
+            "ran": payload.get("ran"), "run_ok": payload.get("ok"), "run_msg": payload.get("message")}
 
 
 @app.get("/api/order/<oid>")

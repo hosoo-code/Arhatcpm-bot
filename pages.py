@@ -439,12 +439,14 @@ async function buyPack(p,btn){if(busy)return;
  payChoose('🪙 '+fmt(p.coins)+' coin багц',p.price,async()=>{busy=true;try{const r=await coinBuy(p);goPay(r,p.price)}finally{busy=false}})}
 async function runSvc(s,inputs,btn){if(busy)return;const params={};for(const k in inputs)params[k]=inputs[k].value;
  busy=true;try{await busyBtn(btn,async()=>{const w=working(s.label,'Түр хүлээнэ үү…');let r;try{r=await api('/api/service/run',{service:s.id,params})}finally{w.close()}me.credits=r.credits;renderAll();if(r.ok&&(s.id==='money'||s.id==='coin')){const am=Number(params.amount);if(am>0){const na=Object.assign({},cget('acc')||{});na[s.id]=am;applyAccount(na)}}toast((r.ok?'✅ ':'❌ ')+(r.message||(r.ok?'Амжилттай':'Амжилтгүй'))+(r.refunded?'\nТөлсөн эрх буцаан олгогдлоо.':''),!r.ok);if(r.ok&&!askedAfterRun){askedAfterRun=true;setTimeout(()=>askSignOut('Үйлдэл амжилттай боллоо. Ашиглаж дууссан бол аккаунтаасаа гарах нь аюулгүй.'),3500)};loadAccount()})}
- catch(e){if(e.status===402){payChoose(s.label,e.data.price,async()=>{const b=await api('/api/service/buy',{service:s.id});goPay(b,e.data.price)})}else toast(e.message,true)}finally{busy=false}}
+ catch(e){if(e.status===402){payChoose(s.label,e.data.price,async()=>{const b=await api('/api/service/buy',{service:s.id,params});goPay(b,e.data.price)})}else toast(e.message,true)}finally{busy=false}}
 async function track(oid){
  const b=$('#banner');b.replaceChildren(el('div',{class:'card banner'},'⏳ Төлбөрийн баталгаажуулалтыг хүлээж байна...'));
  for(let i=0;i<400;i++){let o;try{o=await api('/api/order/'+oid)}catch(e){if(e.status===401){b.replaceChildren();return}await new Promise(r=>setTimeout(r,4000));continue}
   if(o.status==='done'){closeQpay();b.replaceChildren();history.replaceState(null,'','/');await loadMe();loadAccount(true);
    if(o.kind==='coin')toast('✅ Төлбөр баталгаажлаа!\n🪙 Coin: '+fmt(o.coin_before)+' → '+fmt(o.coin_after)+(o.money_after!=null?'\n💰 Money: '+fmt(o.money_before)+' → '+fmt(o.money_after):''));
+   else if(o.ran&&o.run_ok){toast('✅ Төлбөр баталгаажаад үйлчилгээ шууд ажиллалаа!'+(o.run_msg?'\n'+o.run_msg:''));if(!askedAfterRun){askedAfterRun=true;setTimeout(()=>askSignOut('Үйлдэл амжилттай боллоо. Ашиглаж дууссан бол аккаунтаасаа гарах нь аюулгүй.'),3500)}}
+   else if(o.ran){toast('⚠️ Төлбөр баталгаажлаа, гэвч үйлчилгээ ажиллаагүй.'+(o.run_msg?'\n'+o.run_msg:'')+'\nТөлсөн эрх нэмэгдсэн тул дахин ажиллуулна уу.',true)}
    else toast('✅ Төлбөр баталгаажлаа! «Үйлчилгээнүүд» хэсгээс ажиллуулна уу.');
    if(o.kind==='service'){document.querySelector('[data-t=svc]').click()}return}
   if(o.status==='review'){closeQpay();b.replaceChildren(el('div',{class:'card banner'},'✅ Төлбөр баталгаажлаа. Захиалгыг админ шалгаад аккаунтад тань нэмнэ.'));history.replaceState(null,'','/');return}
