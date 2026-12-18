@@ -7,6 +7,7 @@ import re
 import secrets
 import threading
 import time
+from urllib.parse import urlparse
 from functools import wraps
 
 from flask import Flask, jsonify, request, session, Response
@@ -250,6 +251,55 @@ def get_discount():
     return {"pct": pct, "until": until, "label": (m.get("disc_label") or "")[:40]}
 
 
+_contact_cache = {"t": 0.0, "v": {}}
+SOCIAL_HOSTS = {"facebook": ("facebook.com", "fb.com", "fb.me", "m.me"), "instagram": ("instagram.com",)}
+SOCIAL_BASE = {"facebook": "https://www.facebook.com/", "instagram": "https://www.instagram.com/"}
+
+
+def clean_social(kind, raw):
+    """Admin input -> safe https URL on the right network. Accepts a link, 'www.facebook.com/x' or a bare handle."""
+    raw = (raw or "").strip()[:200]
+    if not raw:
+        return ""
+    if not re.match(r"^https?://", raw, re.I):
+        if re.match(r"^(www\.|m\.)?(facebook|fb|instagram)\.(com|me)/", raw, re.I):
+            raw = "https://" + raw
+        else:
+            handle = raw.lstrip("@").strip("/")
+            if not re.fullmatch(r"[A-Za-z0-9._-]{1,60}", handle):
+                raise ValueError(kind)
+            return SOCIAL_BASE[kind] + handle
+    u = urlparse(raw)
+    host = (u.hostname or "").lower()
+    if u.username or u.password or not any(host == h or host.endswith("." + h) for h in SOCIAL_HOSTS[kind]):
+        raise ValueError(kind)
+    return "https://" + host + (u.path or "") + ("?" + u.query if u.query else "")
+
+
+def get_contact():
+    """{'facebook': url, 'instagram': url} edited in the admin panel (cached 30 s per instance)."""
+    if time.time() - _contact_cache["t"] < 30:
+        return _contact_cache["v"]
+    try:
+        ensure_disc_table()
+        rows = db().q("SELECT k,v FROM store_discount WHERE k IN ('contact_facebook','contact_instagram')")
+        v = {r["k"][8:]: r["v"] for r in rows if r["v"]}
+    except Exception:
+        return _contact_cache["v"]
+    _contact_cache.update(t=time.time(), v=v)
+    return v
+
+
+def get_notice():
+    """Site-wide announcement (set from admin panel or bot /broadcast)."""
+    try:
+        ensure_disc_table()
+        r = db().q1("SELECT v FROM store_discount WHERE k='notice_text'")
+        return (r["v"] if r else "") or ""
+    except Exception:
+        return ""
+
+
 def sale(price, d):
     """Price after discount d; never below 100 MNT (or the original price if that is already lower)."""
     price = int(price)
@@ -462,10 +512,38 @@ def api_login():
     return jsonify(ok=True)
 
 
+def forget_account(uid):
+    """Full logout of one account: the saved CPM token + encrypted password are deleted and every other
+    browser/bot session of this user is invalidated. Never raises: logging out must always work."""
+    try:
+        db().x("DELETE FROM cpm_tokens WHERE uid=%s", (int(uid),))
+        db().x("UPDATE users SET sess_after=%s WHERE uid=%s", (int(time.time()) + 1, int(uid)))
+        account_invalidate(uid)
+        db().audit(int(uid), "logout", "token removed")
+    except Exception:
+        app.logger.exception("logout cleanup failed for %s", uid)
+
+
 @app.post("/api/logout")
 def api_logout():
-    session.clear()
-    return jsonify(ok=True)
+    """Logs the current account out for good. {"all": true} logs out every account of this browser.
+    If another account is still logged in, the browser switches to it instead of showing the login form."""
+    d = request.get_json(silent=True) or {}
+    linked = [str(x) for x in (session.get("linked") or [])]
+    cur = str(session.get("uid") or "")
+    targets = linked if d.get("all") else ([cur] if cur else [])
+    for t in targets:
+        if t.isdigit():
+            forget_account(t)
+    remaining = [x for x in linked if x not in targets and x.isdigit()]
+    if remaining:
+        iats = session.get("iats") or {}
+        session["uid"] = int(remaining[0])
+        session["linked"] = remaining
+        session["iats"] = {k: v for k, v in iats.items() if k in remaining}
+    else:
+        session.clear()
+    return jsonify(ok=True, remaining=len(remaining))
 
 
 def linked_accounts():
@@ -520,6 +598,7 @@ def api_me():
     return jsonify(logged_in=True, inline_pay=os.environ.get("WIRE_INLINE", "") == "1",
                    email=u["email"], name=u["name"], free=free,
                    services=services, packs=packs, credits=credits_of(u["uid"]), discount=disc,
+                   notice=get_notice(),
                    free_until=(int(u["free_until"]) if free and u.get("free_until") else None),
                    pending_order=po["id"] if po else None)
 
@@ -652,7 +731,7 @@ def pay_of(oid):
     try:
         d = json.loads(o["pay_data"]) if o and o.get("pay_data") else None
         # Only show the in-site QR sheet when Wire really returned a QR / bank links; otherwise redirect to o["url"].
-        return d if d and (d.get("qr_image") or d.get("urls")) else None
+        return d if d and (d.get("qr_image") or d.get("qr_text") or d.get("urls")) else None
     except ValueError:
         return None
 
@@ -680,6 +759,24 @@ def new_checkout(u, kind, item, amount, payload, label):
     return oid, url
 
 
+def coin_room(u):
+    """(current coin, free room up to the account cap) or (None, None) when the game servers can't be reached."""
+    uid = int(u["uid"])
+    hit = _acct.get(uid)
+    try:
+        if hit and time.time() - hit[0] < ACCOUNT_TTL:
+            cur = int(hit[1].get("coin", 0))
+        else:
+            info = call_engine(uid, "get_account_info")
+            if not info or not info.get("ok"):
+                return None, None
+            cur = int(info.get("coin", 0))
+    except Exception:
+        app.logger.warning("coin_room lookup failed", exc_info=True)
+        return None, None
+    return cur, max(0, max_coin() - cur)
+
+
 @app.post("/api/coin/buy")
 @login_required
 def api_coin_buy(u):
@@ -688,6 +785,15 @@ def api_coin_buy(u):
     if not p:
         return jerr("Багц олдсонгүй.", 404)
     payload = {"coins": int(p["coins"]), "money": int(p["money"])}
+    cur, room = coin_room(u)  # never take money for coins that cannot fit into the account
+    if room is not None and payload["coins"] > 0:
+        cap = format(max_coin(), ",")
+        if room <= 0:
+            return jerr("Таны аккаунт дээр coin дүүрсэн байна (%s). Coin нэмэх боломжгүй тул худалдан авалт хийгдэхгүй." % cap,
+                        409, cap=True, room=0, coin=cur)
+        if payload["coins"] > room and not (request.get_json(silent=True) or {}).get("confirm"):
+            return jerr("Таны аккаунтад зөвхөн %s coin багтана (одоо %s / %s). Багцын илүү хэсэг алдагдана. Үргэлжлүүлэх үү?"
+                        % (format(room, ","), format(cur, ","), cap), 409, cap=True, room=room, coin=cur)
     if is_free(u):
         # Key/admin users can claim active coin packs repeatedly without Wire payment.
         try:
@@ -928,7 +1034,7 @@ def admin_state():
     return jsonify(missing_env=MISSING_ENV, services=services, packs=packs, keys=keys, users=users, orders=orders,
                    revenue=int(total["s"]), paid_orders=int(total["n"]), revenue_24h=int(day["s"]),
                    users_total=int(cnt["u"]), stuck=int(cnt["stuck"]), pending=int(cnt["pending"]),
-                   keys_free=int(cnt["keys_free"]), discount=get_discount() and dict(get_discount(), active=True) or {"active": False})
+                   keys_free=int(cnt["keys_free"]), notice=get_notice(), contact=get_contact(), discount=get_discount() and dict(get_discount(), active=True) or {"active": False})
 
 
 @app.post("/admin/api/prices")
@@ -968,6 +1074,39 @@ def admin_discount():
         db().x("INSERT INTO store_discount(k,v) VALUES(%s,%s) ON CONFLICT(k) DO UPDATE SET v=excluded.v", (k, v))
     catalog_invalidate()
     db().audit(None, "discount", "%s%% until %s" % (pct, until))
+    return jsonify(ok=True)
+
+
+@app.get("/api/contact")
+def api_contact():
+    return jsonify(get_contact())
+
+
+@app.post("/admin/api/contact")
+@admin_required
+def admin_contact():
+    d = request.get_json(silent=True) or {}
+    out = {}
+    for kind, label in (("facebook", "Facebook"), ("instagram", "Instagram")):
+        try:
+            out[kind] = clean_social(kind, d.get(kind, ""))
+        except ValueError:
+            return jerr("%s холбоос буруу байна. %s хаяг эсвэл нэрийг бичнэ үү." % (label, label), 400)
+    ensure_disc_table()
+    for kind, url in out.items():
+        db().x("INSERT INTO store_discount(k,v) VALUES(%s,%s) ON CONFLICT(k) DO UPDATE SET v=excluded.v", ("contact_" + kind, url))
+    _contact_cache["t"] = 0.0
+    db().audit(None, "contact", "%s | %s" % (out["facebook"][:40], out["instagram"][:40]))
+    return jsonify(ok=True, contact=out)
+
+
+@app.post("/admin/api/notice")
+@admin_required
+def admin_notice():
+    t = str((request.get_json(silent=True) or {}).get("text", "")).strip()[:300]
+    ensure_disc_table()
+    db().x("INSERT INTO store_discount(k,v) VALUES('notice_text',%s) ON CONFLICT(k) DO UPDATE SET v=excluded.v", (t,))
+    db().audit(None, "notice", t[:60])
     return jsonify(ok=True)
 
 

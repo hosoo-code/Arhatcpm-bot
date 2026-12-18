@@ -89,14 +89,25 @@ border-left:4px solid var(--acc);border-radius:12px;padding:14px;z-index:9;white
 table{width:100%;border-collapse:collapse;font-size:14px}
 td,th{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);word-break:break-word}
 .hide{display:none!important}
-.qov{position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:20;display:flex;align-items:flex-end;justify-content:center}
-.qbox{background:var(--card);border:1px solid var(--line);border-radius:18px 18px 0 0;width:100%;max-width:520px;max-height:92vh;overflow:auto;padding:18px;text-align:center}
-.qbox img{width:220px;max-width:70%;background:#fff;padding:8px;border-radius:12px;margin:10px auto;display:block}
-.qbanks{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}
-.qbanks a{display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 4px;border:1px solid var(--line);border-radius:12px;color:inherit;text-decoration:none;font-size:12px;line-height:1.2;word-break:break-word}
-.qbanks a img{width:38px;height:38px;object-fit:contain;border-radius:9px;background:#fff;padding:0;margin:0;max-width:none}
-.qbanks a b{width:38px;height:38px;border-radius:9px;background:var(--line);display:flex;align-items:center;justify-content:center;font-size:16px}
-.qpb{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;padding:16px;margin:12px 0 6px;border:0;border-radius:14px;font-size:19px;font-weight:800;background:linear-gradient(135deg,#1a73e8,#00b8d9);color:#fff;cursor:pointer}
+.qov{position:fixed;inset:0;background:rgba(5,8,15,.72);backdrop-filter:blur(4px);z-index:20;display:flex;align-items:flex-end;justify-content:center}
+.qbox{background:var(--card);border:1px solid var(--line);border-radius:22px 22px 0 0;width:100%;max-width:520px;max-height:94vh;overflow:auto;padding:0;text-align:center;animation:qup .25s ease-out}
+@keyframes qup{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
+.qbox .qh{padding:16px 18px 4px}.qbox .qh:before{content:"";display:block;width:40px;height:4px;border-radius:4px;background:var(--line);margin:0 auto 12px}
+.qbox h3{margin:0;font-size:15px;font-weight:600;color:var(--mu,#8a94a6)}
+.qamt{font-size:34px;font-weight:800;margin:4px 0 2px;letter-spacing:-.5px}
+.qbox .qb{padding:6px 18px 8px}
+.qbox img.qr{width:170px;max-width:55%;background:#fff;padding:10px;border-radius:16px;margin:10px auto;display:block;box-shadow:0 8px 28px rgba(0,0,0,.35)}
+.qsr{width:100%;box-sizing:border-box;margin:10px 0 0;padding:11px 14px;border-radius:12px;border:1px solid var(--line);background:transparent;color:inherit;font-size:14px}
+.qbanks{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:12px 0 6px}
+.qbanks a{display:flex;flex-direction:column;align-items:center;gap:5px;padding:9px 2px 7px;border:1px solid var(--line);border-radius:14px;color:inherit;text-decoration:none;font-size:11px;line-height:1.15;word-break:break-word;background:var(--card2,transparent);transition:transform .12s,border-color .12s;min-height:84px}
+.qbanks a:active{transform:scale(.95);border-color:var(--acc,#3b82f6)}
+.qbanks a img,.qbanks a b{width:42px;height:42px;border-radius:11px;flex:none}
+.qbanks a img{object-fit:contain;background:#fff;padding:0;margin:0;max-width:none;box-shadow:none;display:block}
+.qbanks a b{background:linear-gradient(135deg,#334155,#1e293b);display:flex;align-items:center;justify-content:center;font-size:17px;font-weight:700;color:#e2e8f0}
+.qmore{width:100%;margin:2px 0 8px;padding:10px;border:1px dashed var(--line);border-radius:12px;background:transparent;color:inherit;font-size:13px;cursor:pointer}
+.qf{position:sticky;bottom:0;padding:10px 18px 16px;background:linear-gradient(to top,var(--card) 80%,transparent)}
+.qpb{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;padding:15px;margin:0 0 6px;border:0;border-radius:14px;font-size:17px;font-weight:800;background:linear-gradient(135deg,#1a73e8,#00b8d9);color:#fff;cursor:pointer;box-shadow:0 6px 20px rgba(26,115,232,.35)}
+.qpb:disabled{opacity:.6}
 .qpb small{font-weight:500;font-size:12px;opacity:.9;display:block}
 .qchips{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin:8px 0}.qchips span{border:1px solid var(--line);border-radius:99px;padding:3px 10px;font-size:12px}
 .qamt{font-size:22px;font-weight:700;margin:4px 0}
@@ -236,6 +247,31 @@ button.warn{background:var(--acc2);color:#fff}
 .admin .card{background:var(--card)}
 .admin .badge{border-radius:4px}
 
+.pack .price{all:unset}
+.pricebox{display:flex;flex-direction:column;align-items:flex-start;gap:6px;margin:12px 0 2px}
+.pricebox .was{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--mut)}
+.pricebox .was s{text-decoration-thickness:2px}
+.pricebox .off{font-size:12px;font-weight:800;padding:2px 7px;border-radius:4px;background:#e5484d;color:#fff}
+.pricebox .now{background:var(--plate);color:var(--plate-ink);border:2px solid var(--plate-ink);border-radius:6px;padding:0 10px;font:800 24px/1.35 var(--display);box-shadow:0 0 0 2px var(--plate);white-space:nowrap}
+.pack .bonus{white-space:nowrap}
+.pack .per{margin:8px 0 12px}
+.pack .top b{background:none;-webkit-text-fill-color:currentColor;color:var(--tx)}
+#deal{display:flex;align-items:center;gap:14px;padding:12px 14px;margin:0 0 14px;border-radius:8px;border:2px dashed var(--acc);background:var(--glow)}
+#deal[hidden]{display:none}
+#deal .dpct{font:800 30px/1 var(--display);color:var(--acc)}
+#deal .dlbl{font-weight:700}
+#deal .dend{font-size:13px;color:var(--mut)}
+@media (max-width:480px){.pack{padding:16px 14px}.pricebox .now{font-size:21px}}
+
+
+#contact{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;margin:22px 0 4px}
+#contact[hidden]{display:none}
+.soc{display:inline-flex;align-items:center;gap:8px;padding:9px 14px;border-radius:8px;border:1px solid var(--line);background:var(--card2);color:var(--tx);text-decoration:none;font-weight:600;font-size:14px}
+.soc svg{width:18px;height:18px;flex:none}
+.soc.facebook svg{color:#4c8bf5}.soc.instagram svg{color:#e1568d}
+.soc:hover{border-color:var(--acc)}
+.soc:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+
 """
 
 APP_JS = r"""
@@ -251,13 +287,17 @@ async function api(path,body){
 let toastT;function toast(msg,bad){const t=$('#toast');t.replaceChildren(el('div',{class:'toast'+(bad?' bad':''),role:'status'},msg));clearTimeout(toastT);toastT=setTimeout(()=>t.replaceChildren(),7000)}
 async function busyBtn(btn,fn){if(btn){btn.classList.add('busy');btn.disabled=true}try{return await fn()}finally{if(btn){btn.classList.remove('busy');btn.disabled=false}}}
 let me=null,busy=false,haveAcc=false;
+const SOC={facebook:['Facebook','<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="currentColor" d="M13.5 21v-8h2.7l.5-3.2h-3.2V7.9c0-.9.3-1.6 1.7-1.6h1.6V3.4c-.3 0-1.300-.2-2.400-.2-2.400 0-4 1.500-4 4.100v2.500H7.800V13h2.700v8z"/></svg>'],instagram:['Instagram','<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3.500" y="3.500" width="17" height="17" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.100" cy="6.900" r=".9" fill="currentColor" stroke="none"/></svg>']};
+function drawContact(c){const box=$('#contact');if(!box)return;const ks=['facebook','instagram'].filter(k=>c&&/^https:\/\//.test(c[k]||''));
+ box.replaceChildren(...ks.map(k=>{const a=el('a',{class:'soc '+k,href:c[k],target:'_blank',rel:'noopener noreferrer','aria-label':SOC[k][0]});a.append(new DOMParser().parseFromString(SOC[k][1],'image/svg+xml').documentElement,SOC[k][0]);return a}));
+ if(ks.length)box.prepend(el('span',{class:'mut'},'Холбоо барих:'));box.hidden=!ks.length}
 const cget=k=>{try{return JSON.parse(localStorage.getItem('arhat_'+k))}catch(e){return null}};
 const cset=(k,v)=>{try{v==null?localStorage.removeItem('arhat_'+k):localStorage.setItem('arhat_'+k,JSON.stringify(v))}catch(e){}};
 const ICO={cars:'🚗',w16:'🏎️',horns:'📯',fuel:'⛽',damage:'🛡️',smoke:'💨',rank:'👑',cpm2_rank:'👑',fix:'🛠️',animations:'🎬',wheels:'🛞',houses:'🏠',levels:'🏁',ultimate:'⚡',change_id:'🆔',money:'💰',coin:'🪙',change_email:'✉️',change_pass:'🔑'};
 const STATS=['#sMoney','#sCoin','#sCars','#sId'];
 function skeleton(on){STATS.forEach(s=>{const n=$(s);n.classList.toggle('sk',on);if(on)n.textContent='00000'})}
 function show(which){$('#boot').classList.add('hide');if(which==='login'){cset('me',null);cset('acc',null)}$('#login').classList.toggle('hide',which!=='login');$('#app').classList.toggle('hide',which!=='app');$('#logout').classList.toggle('hide',which!=='app')}
-async function loadMe(){me=await api('/api/me');if(!me.logged_in){show('login');return false}cset('me',me);show('app');renderAll();return true}
+async function loadMe(){me=await api('/api/me');if(!me.logged_in){show('login');return false}cset('me',me);show('app');renderAll();bump();return true}
 const RM=matchMedia('(prefers-reduced-motion:reduce)').matches;
 function countTo(node,n){n=Number(n)||0;if(RM||n<2){node.textContent=fmt(n);return}const t0=performance.now(),D=600;(function f(t){const k=Math.min(1,(t-t0)/D);node.textContent=fmt(Math.round(n*(1-Math.pow(1-k,3))));if(k<1)requestAnimationFrame(f)})(t0)}
 const MAXCOIN=500000;
@@ -274,13 +314,14 @@ function renderPacks(){
  if($('#tab-coin p'))$('#tab-coin p').textContent=me.free
   ?'🔑 Access Key эрх идэвхтэй: бүх coin багцыг үнэгүй, дахин дахин авах боломжтой. Аккаунтын дээд хязгаар 500,000 coin.'
   :'Төлбөр ормогц coin таны аккаунтад автоматаар нэмэгдэнэ. Аккаунтын дээд хязгаар 500,000 coin.';
- if(me.discount&&!me.free&&$('#tab-coin p'))$('#tab-coin p').textContent='🏷️ '+(me.discount.label||'Хямдрал')+' -'+me.discount.pct+'%'+(me.discount.until?' · '+new Date(me.discount.until*1000).toLocaleString()+' хүртэл':'')+'\n'+$('#tab-coin p').textContent;
+ let dl=$('#deal');if(!dl){dl=el('div',{id:'deal'});($('#tab-coin p')||$('#packs')).before(dl)}
+ if(me.discount&&!me.free){const u=me.discount.until?new Date(me.discount.until*1000):null;dl.replaceChildren(el('b',{class:'dpct'},'-'+me.discount.pct+'%'),el('div',{},el('div',{class:'dlbl'},me.discount.label||'Хямдрал'),u?el('div',{class:'dend'},u.toLocaleDateString()+' '+u.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})+' хүртэл'):el('div',{class:'dend'},'Бүх багцад')));dl.hidden=false}else{dl.replaceChildren();dl.hidden=true}
  $('#packs').replaceChildren(...me.packs.map(p=>el('div',{class:'pack'+(!me.free&&hot&&p.id===best?.id?' best':'')},
   !me.free&&hot&&p.id===best?.id?el('span',{class:'tag hot'},'🔥 Хамгийн хямд'):null,
   me.free?el('span',{class:'tag hot'},'🔑 ACCESS KEY · ҮНЭГҮЙ'):null,
   el('div',{class:'top'},el('div',{class:'coinic'},'🪙'),el('b',{},fmt(p.coins)+' coin')),
   p.money?el('span',{class:'bonus'},'+ '+fmt(p.money)+' money'):null,
-  el('div',{class:'price'},me.free?'ҮНЭГҮЙ':(p.old_price?el('s',{style:'color:var(--mut);font-size:15px;margin-right:8px'},fmt(p.old_price)+' ₮'):null),me.free?null:fmt(p.price)+' ₮'),
+  el('div',{class:'pricebox'},p.old_price&&!me.free?el('div',{class:'was'},el('s',{},fmt(p.old_price)+' ₮'),me.discount?el('span',{class:'off'},'-'+me.discount.pct+'%'):null):null,el('div',{class:'now'},me.free?'ҮНЭГҮЙ':fmt(p.price)+' ₮')),
   el('div',{class:'per'},me.free?'Key эрхээр үнэгүй авах боломжтой':'≈ '+fmt(Math.round(p.price/p.coins*1000))+' ₮ / 1,000 coin'),
   el('button',{onclick:e=>buyPack(p,e.currentTarget)},me.free?'Үнэгүй авах':'Худалдан авах'))))}
 function svcRow(s){
@@ -297,18 +338,63 @@ function renderSvcs(){
  push('⚙️ Бусад',me.services.filter(s=>!used.has(s.id)));
  $('#svcs').replaceChildren(...(out.length?out:[el('div',{class:'empty'},'Үйлчилгээ олдсонгүй')]))}
 function renderAll(){
+ {const n=$('#notice');if(n){n.textContent=me.notice?'📢 '+me.notice:'';n.classList.toggle('hide',!me.notice)}}
  $('#freeNote').textContent=me.free?'✅ Key/админ эрхтэй: бүх үйлчилгээ үнэгүй.'+(me.free_until?' ⏰ '+new Date(me.free_until*1000).toLocaleString()+' хүртэл':''):'';
  renderPacks();renderSvcs()}
+function qrMake(text){
+ const ECC=[7,10,15,20,26,18,20,24,30,18,20,24,26,30,22,24,28,30,28,28,28,28,30,30,26,28,30,30,30,30,30,30,30,30,30,30,30,30,30,30];
+ const BLK=[1,1,1,1,1,2,2,2,2,4,4,4,4,4,6,6,6,6,7,8,8,9,9,10,12,12,12,13,14,15,16,17,18,19,19,20,21,22,24,25];
+ const data=Array.from(new TextEncoder().encode(text));
+ const rawMods=v=>{let r=(16*v+128)*v+64;if(v>=2){const a=Math.floor(v/7)+2;r-=(25*a-10)*a-55;if(v>=7)r-=36}return r};
+ const nData=v=>Math.floor(rawMods(v)/8)-ECC[v-1]*BLK[v-1];
+ let ver=1;for(;;ver++){if(ver>40)throw new Error('too long');const cc=ver<10?8:16;if(4+cc+data.length*8<=nData(ver)*8)break}
+ const bits=[];const put=(v,n)=>{for(let i=n-1;i>=0;i--)bits.push((v>>>i)&1)};
+ put(4,4);put(data.length,ver<10?8:16);data.forEach(b=>put(b,8));
+ const cap=nData(ver)*8;put(0,Math.min(4,cap-bits.length));while(bits.length%8)bits.push(0);
+ for(let p=0xEC;bits.length<cap;p^=0xEC^0x11)put(p,8);
+ const cw=[];for(let i=0;i<bits.length;i+=8){let b=0;for(let j=0;j<8;j++)b=b<<1|bits[i+j];cw.push(b)}
+ // Reed-Solomon
+ const EXP=new Array(512),LOG=new Array(256);{let x=1;for(let i=0;i<255;i++){EXP[i]=x;LOG[x]=i;x<<=1;if(x&256)x^=0x11D}for(let i=255;i<512;i++)EXP[i]=EXP[i-255]}
+ const mul=(a,b)=>a&&b?EXP[LOG[a]+LOG[b]]:0;
+ const gen=d=>{let g=[1];for(let i=0;i<d;i++){const n=new Array(g.length+1).fill(0);for(let j=0;j<g.length;j++){n[j]^=g[j];n[j+1]^=mul(g[j],EXP[i])}g=n}return g};
+ const rs=(d,n)=>{const g=gen(n),r=new Array(n).fill(0);for(const b of d){const f=b^r.shift();r.push(0);for(let i=0;i<n;i++)r[i]^=mul(g[i+1],f)}return r};
+ const nb=BLK[ver-1],eb=ECC[ver-1],raw=Math.floor(rawMods(ver)/8),ns=nb-raw%nb,sl=Math.floor(raw/nb);
+ const blocks=[];for(let i=0,k=0;i<nb;i++){const dl=sl-eb+(i<ns?0:1);const d=cw.slice(k,k+dl);k+=dl;const e=rs(d,eb);if(i<ns)d.push(0);blocks.push({d,e,dl})}
+ const out=[];for(let i=0;i<=sl-eb;i++)blocks.forEach((b,j)=>{if(i!==sl-eb||j>=ns)out.push(b.d[i])});
+ for(let i=0;i<eb;i++)blocks.forEach(b=>out.push(b.e[i]));
+ // matrix
+ const N=ver*4+17,M=[],F=[];for(let i=0;i<N;i++){M.push(new Array(N).fill(0));F.push(new Array(N).fill(false))}
+ const set=(x,y,v)=>{if(x>=0&&y>=0&&x<N&&y<N){M[y][x]=v?1:0;F[y][x]=true}};
+ const finder=(cx,cy)=>{for(let dy=-4;dy<=4;dy++)for(let dx=-4;dx<=4;dx++){const d=Math.max(Math.abs(dx),Math.abs(dy));set(cx+dx,cy+dy,d!==2&&d!==4)}};
+ for(let i=0;i<N;i++){set(6,i,i%2===0);set(i,6,i%2===0)}
+ finder(3,3);finder(N-4,3);finder(3,N-4);
+ if(ver>1){const n=Math.floor(ver/7)+2,st=ver===32?26:Math.floor((ver*8+n*3+5)/(n*4-4))*2;const pos=[6];for(let p=N-7;pos.length<n;p-=st)pos.splice(1,0,p);
+  pos.forEach((x,i)=>pos.forEach((y,j)=>{if((i===0&&j===0)||(i===0&&j===n-1)||(i===n-1&&j===0))return;for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++)set(x+dx,y+dy,Math.max(Math.abs(dx),Math.abs(dy))!==1)}))}
+ const fmt=mask=>{let d=(1<<3|mask),r=d;for(let i=0;i<10;i++)r=r<<1^((r>>>9)*0x537);const b=(d<<10|r)^0x5412;
+  for(let i=0;i<=5;i++)set(8,i,(b>>>i)&1);set(8,7,(b>>>6)&1);set(8,8,(b>>>7)&1);set(7,8,(b>>>8)&1);for(let i=9;i<15;i++)set(14-i,8,(b>>>i)&1);
+  for(let i=0;i<8;i++)set(N-1-i,8,(b>>>i)&1);for(let i=8;i<15;i++)set(8,N-15+i,(b>>>i)&1);set(8,N-8,1)};
+ fmt(0);
+ if(ver>=7){let r=ver;for(let i=0;i<12;i++)r=r<<1^((r>>>11)*0x1F25);const b=ver<<12|r;for(let i=0;i<18;i++){const v=(b>>>i)&1,a=N-11+i%3,c=Math.floor(i/3);set(a,c,v);set(c,a,v)}}
+ const bitsOut=[];out.forEach(b=>{for(let i=7;i>=0;i--)bitsOut.push((b>>>i)&1)});
+ let k=0;for(let right=N-1;right>=1;right-=2){if(right===6)right=5;for(let v=0;v<N;v++)for(let j=0;j<2;j++){const x=right-j,up=((right+1)&2)===0,y=up?N-1-v:v;if(!F[y][x]&&k<bitsOut.length)M[y][x]=bitsOut[k++]}}
+ const masks=[(x,y)=>(x+y)%2===0,(x,y)=>y%2===0,(x,y)=>x%3===0,(x,y)=>(x+y)%3===0,(x,y)=>(Math.floor(x/3)+Math.floor(y/2))%2===0,(x,y)=>x*y%2+x*y%3===0,(x,y)=>(x*y%2+x*y%3)%2===0,(x,y)=>((x+y)%2+x*y%3)%2===0];
+ const pen=()=>{let s=0;for(let t=0;t<2;t++)for(let a=0;a<N;a++){let run=1;for(let b=1;b<N;b++){const c=t?M[b][a]:M[a][b],p=t?M[b-1][a]:M[a][b-1];if(c===p){run++;if(run===5)s+=3;else if(run>5)s++}else run=1}}
+  for(let y=0;y<N-1;y++)for(let x=0;x<N-1;x++){const c=M[y][x];if(c===M[y][x+1]&&c===M[y+1][x]&&c===M[y+1][x+1])s+=3}
+  let dark=0;M.forEach(r=>r.forEach(v=>dark+=v));s+=(Math.ceil(Math.abs(dark*20-N*N*10)/(N*N))-1)*10;return s};
+ let best=0,bp=1e9;for(let m=0;m<8;m++){for(let y=0;y<N;y++)for(let x=0;x<N;x++)if(!F[y][x]&&masks[m](x,y))M[y][x]^=1;fmt(m);const p=pen();if(p<bp){bp=p;best=m}for(let y=0;y<N;y++)for(let x=0;x<N;x++)if(!F[y][x]&&masks[m](x,y))M[y][x]^=1}
+ for(let y=0;y<N;y++)for(let x=0;x<N;x++)if(!F[y][x]&&masks[best](x,y))M[y][x]^=1;fmt(best);
+ return M}
+function qrSvg(text,px){const M=qrMake(text),N=M.length,q=4;let d='';for(let y=0;y<N;y++)for(let x=0;x<N;x++)if(M[y][x])d+='M'+(x+q)+' '+(y+q)+'h1v1h-1z';
+ return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 '+(N+2*q)+' '+(N+2*q)+'" shape-rendering="crispEdges"><rect width="100%" height="100%" fill="#fff"/><path d="'+d+'"/></svg>'}
+
 let qOv=null;
-function payChoose(title,amount,go){if(!me.inline_pay){go().catch(x=>toast(x.message,true));return}closeQpay();let done=false;let ov;
- ov=qOv=el('div',{class:'qov',onclick:e=>{if(e.target===qOv)closeQpay()}},el('div',{class:'qbox'},
-  el('h3',{},title),el('div',{class:'qamt'},fmt(amount)+' ₮'),
-  el('button',{class:'qpb',onclick:async e=>{if(done)return;done=true;e.currentTarget.disabled=true;e.currentTarget.textContent='Түр хүлээнэ үү...';try{await go()}catch(x){toast(x.message,true)}finally{if(qOv===ov)closeQpay()}}},
-   el('span',{},'🏦 QPay-р төлөх',el('small',{},'Банкны апп-аараа QR уншуулж төлнө'))),
-  el('div',{class:'mut'},'Бүх банкны апп дэмжинэ.'),
-  el('div',{class:'mut'},'Төлбөр орсны дараа автоматаар баталгаажна.'),
-  el('button',{class:'ghost',style:'margin-top:10px;width:100%',onclick:closeQpay},'Болих')));
- document.body.append(qOv)}
+function payChoose(title,amount,go){if(!me.inline_pay){go().catch(x=>toast(x.message,true));return}closeQpay();
+ const ov=qOv=el('div',{class:'qov'},el('div',{class:'qbox'},
+  el('div',{class:'qh'},el('h3',{},'QPay-р төлөх · '+title),el('div',{class:'qamt'},fmt(amount)+' ₮')),
+  el('div',{class:'qb'},el('div',{class:'wkbar'},el('i',{})),el('div',{class:'mut',style:'margin:10px 0 18px'},'⏳ QR болон банкуудыг бэлдэж байна…')),
+  el('div',{class:'qf'},el('button',{class:'ghost',style:'width:100%',onclick:closeQpay},'Болих'))));
+ document.body.append(ov);
+ go().catch(x=>{if(qOv===ov)closeQpay();toast(x.message,true)})}
 function closeQpay(){if(qOv){qOv.remove();qOv=null}}
 function working(title,sub){closeQpay();
  const msg=el('div',{class:'mut'}),steps=['CPM сервертэй холбогдож байна…','Аккаунтын өгөгдлийг уншиж байна…','Өөрчлөлтийг хадгалж байна…'];let k=0;msg.textContent=sub||steps[0];
@@ -317,30 +403,42 @@ function working(title,sub){closeQpay();
  const t=setInterval(()=>{k=Math.min(k+1,steps.length-1);if(!sub)msg.textContent=steps[k]},2500);
  const close=()=>{clearInterval(t);if(qOv===ov)closeQpay()};
  return {close,done(lines){clearInterval(t);box.classList.add('wk');box.replaceChildren(el('div',{class:'wkok'},'✅'),el('h3',{},'Амжилттай!'),...(lines||[]).map(l=>el('div',{class:'qamt',style:'font-size:17px'},l)));ov.onclick=close;setTimeout(close,2200)}}}
+function qrText(q){if(q.qr_text)return q.qr_text;for(const u of(q.urls||[])){const m=/[?&]qPay_QRcode=([^&#]+)/i.exec(u.link||'');if(m){try{return decodeURIComponent(m[1])}catch(e){return m[1]}}}return q.short_url||''}
+function qrImg(q){let src='';if(q.qr_image)src='data:image/png;base64,'+q.qr_image;else{const t=qrText(q);if(t){try{src='data:image/svg+xml;utf8,'+encodeURIComponent(qrSvg(t))}catch(e){}}}
+ return src?el('img',{class:'qr',src,alt:'QPay QR'}):null}
 function showQpay(q,amount,oid,noTrack){closeQpay();
- const banks=(q.urls||[]).filter(u=>/^[a-z][a-z0-9+.-]*:/i.test(u.link)).map(u=>{
-  const nm=u.description||u.name||'Банк';
-  return el('a',{href:u.link,rel:'noopener'},u.logo?el('img',{src:u.logo,alt:nm,loading:'lazy',referrerpolicy:'no-referrer'}):el('b',{},'🏦'),nm)});
- const chk=el('button',{class:'qpb',onclick:async e=>{const b=e.currentTarget;b.disabled=true;try{const o=await api('/api/order/'+oid);if(o.status==='done'||o.status==='paid'){if(noTrack){closeQpay();track(oid)}}else toast('Төлбөр хараахан ороогүй байна.')}catch(x){toast(x.message,true)}finally{b.disabled=false}}},el('span',{},'✅ Төлсөн — шалгах'));
+ const TOP=['qpay','хаан','төрийн','хас','голомт','tdb','мон пэй','monpay','m банк','арриг','ариг','капитрон','богд','toki','хаан банк'];
+ const raw=(q.urls||[]).filter(u=>/^[a-z][a-z0-9+.-]*:/i.test(u.link));
+ const rank=u=>{const n=((u.description||u.name||'')+'').toLowerCase();const i=TOP.findIndex(t=>n.includes(t));return i<0?99:i};
+ const sorted=raw.map((u,i)=>[u,i]).sort((x,y)=>rank(x[0])-rank(y[0])||x[1]-y[1]).map(x=>x[0]);
+ const mk=u=>{const nm=u.description||u.name||'Банк';const ini=el('b',{},(nm.trim()[0]||'🏦').toUpperCase());
+  const a=el('a',{href:u.link,rel:'noopener'});
+  if(u.logo){const im=el('img',{src:u.logo,alt:nm,loading:'lazy',referrerpolicy:'no-referrer'});im.onerror=()=>im.replaceWith(ini);a.append(im)}else a.append(ini);
+  a.append(nm);return a};
+ const all=sorted.map(mk),N=8;const names=sorted.map(u=>((u.description||u.name||'')+'').toLowerCase());
+ const grid=all.length?el('div',{class:'qbanks'},...all.slice(0,N)):null;
+ const more=all.length>N?el('button',{class:'qmore',onclick:e=>{grid.append(...all.slice(N));e.currentTarget.remove()}},'Бусад банк, апп ('+(all.length-N)+') харах ▾'):null;
+ const chk=el('button',{class:'qpb',onclick:async e=>{const b=e.currentTarget;b.disabled=true;try{const o=await api('/api/order/'+oid);if(o.status==='done'||o.status==='paid'||o.status==='review'){closeQpay();if(noTrack)track(oid)}else toast('Төлбөр хараахан ороогүй байна.')}catch(x){toast(x.message,true)}finally{b.disabled=false}}},el('span',{},'✅ Төлсөн — шалгах'));
  qOv=el('div',{class:'qov',onclick:e=>{if(e.target===qOv)closeQpay()}},el('div',{class:'qbox'},
-  el('h3',{},'QPay-р төлөх'),el('div',{class:'qamt'},fmt(amount)+' ₮'),
-  q.qr_image?el('img',{src:'data:image/png;base64,'+q.qr_image,alt:'QPay QR'}):null,
-  el('div',{class:'mut'},'QR-г банкны апп-аараа уншуулна уу, эсвэл доороос банкаа сонгоно уу.'),
-  banks.length?el('div',{class:'qbanks'},...banks):null,
-  chk,
-  el('div',{class:'mut',style:'margin-top:10px'},'⏳ Төлбөр ормогц автоматаар баталгаажна.'),
-  el('button',{class:'ghost',style:'margin-top:10px;width:100%',onclick:closeQpay},'Хаах')));
+  el('div',{class:'qh'},el('h3',{},'QPay-р төлөх'),el('div',{class:'qamt'},fmt(amount)+' ₮')),
+  el('div',{class:'qb'},
+   qrImg(q),
+   el('div',{class:'mut',style:'font-size:13px'},(q.qr_image||qrText(q))?'Банкаа сонгоод шууд төлнө, эсвэл QR-г өөр төхөөрөмжөөр уншуулна.':'Банкаа сонгоно уу.'),
+   all.length>N?el('input',{class:'qsr',type:'search',placeholder:'🔎 Банк хайх…',oninput:e=>{const v=e.target.value.trim().toLowerCase();if(v){all.forEach((a,i)=>{a.style.display=names[i].includes(v)?'':'none'});grid.replaceChildren(...all);if(more)more.style.display='none'}else{grid.replaceChildren(...all.slice(0,N));all.forEach(a=>a.style.display='');if(more)more.style.display=''}}}):null,grid,more),
+  el('div',{class:'qf'},chk,el('div',{class:'mut',style:'font-size:12px'},'⏳ Төлбөр ормогц автоматаар баталгаажна.'),
+   el('button',{class:'ghost',style:'margin-top:8px;width:100%',onclick:closeQpay},'Хаах'))));
  document.body.append(qOv);if(!noTrack)track(oid)}
 function goPay(r,amount){
  if(r.qpay&&(r.qpay.qr_image||(r.qpay.urls||[]).length||r.qpay.short_url)){showQpay(r.qpay,amount,r.order);}
  else if(r.url){location.href=r.url;}
  else{throw new Error('Төлбөрийн холбоос олдсонгүй. Дахин оролдоно уу.')}
 }
+async function coinBuy(p){try{return await api('/api/coin/buy',{pack:p.id})}catch(e){if(e.status===409&&e.data&&e.data.cap&&e.data.room>0&&window.confirm(e.message))return await api('/api/coin/buy',{pack:p.id,confirm:true});throw e}}
 async function buyPack(p,btn){if(busy)return;
- if(me.free){busy=true;const w=working('🪙 '+fmt(p.coins)+' coin нэмж байна');try{const r=await api('/api/coin/buy',{pack:p.id});const na=Object.assign({},cget('acc')||{},{coin:r.coin_after});if(r.money_after!=null)na.money=r.money_after;applyAccount(na);w.done(['🪙 Coin: '+fmt(r.coin_before)+' → '+fmt(r.coin_after)].concat(r.money_after!=null?['💰 Money: '+fmt(r.money_before)+' → '+fmt(r.money_after)]:[]));loadAccount(true)}catch(e){w.close();toast(e.message,true)}finally{busy=false}return}
- payChoose('🪙 '+fmt(p.coins)+' coin багц',p.price,async()=>{busy=true;try{const r=await api('/api/coin/buy',{pack:p.id});goPay(r,p.price)}finally{busy=false}})}
+ if(me.free){busy=true;const w=working('🪙 '+fmt(p.coins)+' coin нэмж байна');try{const r=await coinBuy(p);const na=Object.assign({},cget('acc')||{},{coin:r.coin_after});if(r.money_after!=null)na.money=r.money_after;applyAccount(na);w.done(['🪙 Coin: '+fmt(r.coin_before)+' → '+fmt(r.coin_after)].concat(r.money_after!=null?['💰 Money: '+fmt(r.money_before)+' → '+fmt(r.money_after)]:[]));loadAccount(true)}catch(e){w.close();toast(e.message,true)}finally{busy=false}return}
+ payChoose('🪙 '+fmt(p.coins)+' coin багц',p.price,async()=>{busy=true;try{const r=await coinBuy(p);goPay(r,p.price)}finally{busy=false}})}
 async function runSvc(s,inputs,btn){if(busy)return;const params={};for(const k in inputs)params[k]=inputs[k].value;
- busy=true;try{await busyBtn(btn,async()=>{const w=working(s.label,'Түр хүлээнэ үү…');let r;try{r=await api('/api/service/run',{service:s.id,params})}finally{w.close()}me.credits=r.credits;renderAll();if(r.ok&&(s.id==='money'||s.id==='coin')){const am=Number(params.amount);if(am>0){const na=Object.assign({},cget('acc')||{});na[s.id]=am;applyAccount(na)}}toast((r.ok?'✅ ':'❌ ')+(r.message||(r.ok?'Амжилттай':'Амжилтгүй'))+(r.refunded?'\nТөлсөн эрх буцаан олгогдлоо.':''),!r.ok);loadAccount()})}
+ busy=true;try{await busyBtn(btn,async()=>{const w=working(s.label,'Түр хүлээнэ үү…');let r;try{r=await api('/api/service/run',{service:s.id,params})}finally{w.close()}me.credits=r.credits;renderAll();if(r.ok&&(s.id==='money'||s.id==='coin')){const am=Number(params.amount);if(am>0){const na=Object.assign({},cget('acc')||{});na[s.id]=am;applyAccount(na)}}toast((r.ok?'✅ ':'❌ ')+(r.message||(r.ok?'Амжилттай':'Амжилтгүй'))+(r.refunded?'\nТөлсөн эрх буцаан олгогдлоо.':''),!r.ok);if(r.ok&&!askedAfterRun){askedAfterRun=true;setTimeout(()=>askSignOut('Үйлдэл амжилттай боллоо. Ашиглаж дууссан бол аккаунтаасаа гарах нь аюулгүй.'),3500)};loadAccount()})}
  catch(e){if(e.status===402){payChoose(s.label,e.data.price,async()=>{const b=await api('/api/service/buy',{service:s.id});goPay(b,e.data.price)})}else toast(e.message,true)}finally{busy=false}}
 async function track(oid){
  const b=$('#banner');b.replaceChildren(el('div',{class:'card banner'},'⏳ Төлбөрийн баталгаажуулалтыг хүлээж байна...'));
@@ -374,7 +472,19 @@ $('#switchAcc').addEventListener('click',async()=>{let list=[];try{list=(await a
   el('button',{class:'ghost',style:'width:100%;margin-top:8px',onclick:closeQpay},'Хаах')));
  document.body.append(qOv)});
 $('#loginCancel').addEventListener('click',()=>location.reload());
-$('#logout').addEventListener('click',async()=>{try{await api('/api/logout',{})}catch(e){}me=null;haveAcc=false;show('login')});
+let idleT,snoozeUntil=0,askedAfterRun=false,hiddenAt=0;
+function askSignOut(why){if(!me||!me.logged_in||$('#soq')||Date.now()<snoozeUntil)return;
+ const ov=el('div',{class:'qov',id:'soq',role:'dialog','aria-modal':'true','aria-label':'Аккаунтаасаа гарах уу?'},el('div',{class:'qbox'},
+  el('div',{class:'qh'},el('h3',{},'Аккаунтаасаа гарах уу?')),
+  el('div',{class:'qb'},el('p',{class:'mut'},why),
+   el('div',{class:'row',style:'gap:8px;margin:14px 0 4px'},
+    el('button',{class:'ghost grow',onclick:()=>{snoozeUntil=Date.now()+30*60000;ov.remove();bump()}},'Үлдэх'),
+    el('button',{class:'grow',onclick:()=>{ov.remove();$('#logout').click()}},'Гарах')))));
+ document.body.append(ov)}
+function bump(){clearTimeout(idleT);idleT=setTimeout(()=>askSignOut('Хэсэг хугацаанд идэвхгүй байна. Гарвал серверт хадгалсан нэвтрэлт бүрэн устана.'),10*60000)}
+['pointerdown','keydown','touchstart'].forEach(ev=>addEventListener(ev,bump,{passive:true}));
+document.addEventListener('visibilitychange',()=>{if(document.hidden){hiddenAt=Date.now()}else if(hiddenAt&&Date.now()-hiddenAt>10*60000){hiddenAt=0;askSignOut('Удаан хугацаанд нэвтэрсэн хэвээр байна. Ашиглаж дууссан бол гарах нь аюулгүй.')}});
+$('#logout').addEventListener('click',async()=>{let r={};try{r=await api('/api/logout',{})}catch(e){}cset('me',null);cset('acc',null);if(r.remaining>0){location.reload();return}me=null;haveAcc=false;show('login')});
 $('#svcQ').addEventListener('input',()=>me&&renderSvcs());
 $('#refresh').addEventListener('click',e=>busyBtn(e.currentTarget,()=>loadAccount(true)));
 $('#keyBtn').addEventListener('click',e=>busyBtn(e.currentTarget,async()=>{try{await api('/api/redeem',{key:$('#keyIn').value});$('#keyIn').value='';await loadMe();toast('✅ Key идэвхжлээ. Бүх үйлчилгээ үнэгүй.')}catch(x){toast(x.message,true)}}));
@@ -384,6 +494,7 @@ document.querySelectorAll('.tabs button').forEach(b=>b.addEventListener('click',
  const c=cget('me'),ca=cget('acc');
  if(c&&c.logged_in){me=c;show('app');renderAll();if(ca)applyAccount(ca)}  // instant paint from last visit, revalidated below
  const acc=api('/api/account');acc.catch(()=>{});
+ drawContact(cget('contact'));api('/api/contact').then(c=>{cset('contact',c);drawContact(c)}).catch(()=>{});
  let ok=false;try{ok=await loadMe()}catch(e){show('login');toast(e.message,true)}
  if(ok){loadAccount(false,acc);const q=new URLSearchParams(location.search).get('order')||me.pending_order;if(q)track(q)}
 })();
@@ -437,7 +548,13 @@ function renderUsers(){const q=$('#uq').value.trim().toLowerCase();
  const tg=(u,k,on,label)=>el('button',{class:'ghost sm',onclick:e=>act(()=>api('/admin/api/user',{uid:u.uid,[k]:!u[k]}),e.currentTarget)},on?label+' ✓':'Үгүй');
  $('#users').replaceChildren(rows.length?el('div',{class:'tw'},el('table',{},el('tr',{},...['Имэйл','Нэр','Сүүлд','Үнэгүй','Хаасан',''].map(h=>el('th',{},h))),...rows.map(u=>el('tr',{},el('td',{},u.email),el('td',{},u.name||''),el('td',{},dt(u.last_login)),el('td',{},tg(u,'free',u.free,'Тийм')),el('td',{},tg(u,'banned',u.banned,'Хаасан')),el('td',{},el('button',{class:'warn sm',onclick:e=>{if(confirm('Token цуцлах уу?\n'+u.email+'\nХэрэглэгч бүх төхөөрөмжөөс гарч, дахин нэвтэрнэ.'))act(async()=>{await api('/admin/api/user/revoke',{uid:u.uid});toast('Token цуцлагдлаа')},e.currentTarget)}},'Token цуцлах'),' ',el('button',{class:'ghost sm',onclick:e=>{if(confirm('ХЭРЭГЛЭГЧИЙГ УСТГАХ УУ?\n'+u.email+'\nЭрх, token устна (захиалгын түүх хэвээр).'))act(async()=>{await api('/admin/api/user/delete',{uid:u.uid});toast('Устгагдлаа')},e.currentTarget)}},'Устгах')))))):empty('Хэрэглэгч олдсонгүй'))}
 function renderEnv(){const m=S.missing_env||[];$('#envwarn').replaceChildren(...(m.length?[el('div',{class:'card banner'},'⚠️ Vercel дээр дутуу environment variable: ',el('b',{},m.join(', ')))]:[]))}
-function renderAll(){renderTabs();renderEnv();renderKpis();renderDisc();renderPrices();renderPacks();renderKeys();renderOrders();renderUsers()}
+function renderNotice(){const t=el('textarea',{rows:3,maxlength:300,placeholder:'Сайтад харагдах зарлал (хоосон = арилгах)'});t.value=S.notice||'';
+ $('#notice').replaceChildren(t,el('div',{class:'row'},el('button',{class:'sm',onclick:e=>act(async()=>{await api('/admin/api/notice',{text:t.value});toast('Зарлал хадгалагдлаа')},e.currentTarget)},'Хадгалах')))}
+function renderContact(){const c=S.contact||{};
+ const fb=el('input',{value:c.facebook||'',placeholder:'Facebook: холбоос эсвэл нэр',autocomplete:'off','aria-label':'Facebook'});
+ const ig=el('input',{value:c.instagram||'',placeholder:'Instagram: холбоос эсвэл нэр',autocomplete:'off','aria-label':'Instagram'});
+ $('#contactAdm').replaceChildren(fb,ig,el('div',{class:'row'},el('button',{class:'sm',onclick:e=>act(async()=>{const r=await api('/admin/api/contact',{facebook:fb.value,instagram:ig.value});fb.value=r.contact.facebook;ig.value=r.contact.instagram;toast('Холбоо барих хаяг хадгалагдлаа')},e.currentTarget)},'Хадгалах')),el('p',{class:'mut',style:'margin:8px 0 0;font-size:12px'},'Хоосон үлдээвэл сайтад харагдахгүй. Холбоос эсвэл зөвхөн хаягийн нэр (жишээ: arhatcpm) бичиж болно.'))}
+function renderAll(){renderContact();renderNotice();renderTabs();renderEnv();renderKpis();renderDisc();renderPrices();renderPacks();renderKeys();renderOrders();renderUsers()}
 async function load(){let s;try{s=await api('/admin/api/state')}catch(e){if(e.status===401){S=null;$('#login').classList.remove('hide');$('#panel').classList.add('hide');$('#logout').classList.add('hide');return}throw e}
  S=s;$('#login').classList.add('hide');$('#panel').classList.remove('hide');$('#logout').classList.remove('hide');renderAll()}
 $('#lf').addEventListener('submit',e=>{e.preventDefault();act(async()=>{await api('/admin/api/login',{password:$('#pw').value});$('#pw').value=''})});
@@ -503,6 +620,7 @@ INDEX_HTML = _head("ARHAT CPM", '<link rel="preload" href="%s" as="script">' % A
 <input id="password" type="password" autocomplete="current-password" placeholder="Нууц үг" required>
 <button id="loginBtn" style="width:100%;margin-top:8px">Нэвтрэх</button><button type="button" class="ghost hide" id="loginCancel" style="width:100%;margin-top:8px">← Буцах</button></form></section>
 <section id="app" class="hide">
+<div class="card hide" id="notice" style="border-color:var(--acc,#6c8cff)"></div>
 <div class="card"><div class="row"><h2 class="grow who" id="accName">...</h2><button class="ghost" id="refresh">Шинэчлэх</button></div>
 <div class="row" style="margin:-4px 0 12px;gap:8px"><p class="mut grow" id="accMail" style="margin:0;word-break:break-all"></p><button class="ghost" id="switchAcc">🔄 Аккаунт</button></div>
 <div class="stats"><div class="stat"><span class="mut">💰 Money</span><b id="sMoney" class="sk">00000</b></div><div class="stat coin"><span class="mut">🪙 Coin <small id="coinCap"></small></span><b id="sCoin" class="sk">00000</b><div class="bar"><i id="coinBar"></i></div></div>
@@ -513,7 +631,7 @@ INDEX_HTML = _head("ARHAT CPM", '<link rel="preload" href="%s" as="script">' % A
 <div id="tab-svc" class="card hide"><h2>Үйлчилгээнүүд</h2><input id="svcQ" class="search" type="search" placeholder="🔎 Үйлчилгээ хайх..." autocomplete="off" aria-label="Хайх"><div id="svcs"></div></div>
 <div id="tab-key" class="card hide"><h2>Key идэвхжүүлэх</h2><p class="mut">Key идэвхжүүлсэн бол бүх үйлчилгээ үнэгүй. Нэг key-г хэд хэдэн account дээр (admin-ы тохируулсан хязгаарт) ашиглаж болно.</p>
 <input id="keyIn" placeholder="ARHAT-XXXXXXXXXXXX" autocomplete="off"><button id="keyBtn">Идэвхжүүлэх</button></div>
-</section><div id="toast"></div><p class="foot">© ARHAT CPM · Төлбөр Wire-ээр аюулгүй баталгаажна</p></main>
+</section><div id="toast"></div><div id="contact" hidden></div><p class="foot">© ARHAT CPM · Төлбөр Wire-ээр аюулгүй баталгаажна</p></main>
 <script src="%APPJS%" defer></script></body></html>""".replace("%APPJS%", APP_JS_URL)
 
 ADMIN_HTML = _head("ARHAT CPM Admin", '<link rel="preload" href="%s" as="script">' % ADMIN_JS_URL).replace("<body>", "") + r"""<body class="admin"><main>
@@ -524,6 +642,8 @@ ADMIN_HTML = _head("ARHAT CPM Admin", '<link rel="preload" href="%s" as="script"
 <div class="kpis" id="kpis"></div>
 <div class="atabs" id="atabs" role="tablist"></div>
 <div id="v-prices"><div class="card"><h2>🏷️ Хөнгөлөлт</h2><div id="disc"></div></div>
+<div class="card"><h2>📢 Зарлал</h2><div id="notice"></div></div>
+<div class="card"><h2>📞 Холбоо барих</h2><div id="contactAdm"></div></div>
 <div class="card"><h2>💲 Үйлчилгээний үнэ <span class="mut">(0 = үнэгүй)</span></h2><div id="prices"></div></div></div>
 <div id="v-packs" class="card hide"><h2>Coin багцууд</h2><div class="cards" id="packs"></div>
 <h2 style="margin-top:18px">Шинэ багц</h2><div class="toolbar"><input id="npPrice" placeholder="Үнэ ₮" inputmode="numeric"><input id="npCoins" placeholder="Coin" inputmode="numeric"><input id="npMoney" placeholder="+Money (0)" inputmode="numeric"><button id="npAdd">Нэмэх</button></div></div>
