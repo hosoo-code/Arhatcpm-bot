@@ -1082,7 +1082,14 @@ def admin_state():
     users = db().q("SELECT uid,email,name,free,banned,last_login FROM users ORDER BY last_login DESC LIMIT 300")
     for _u in users:
         _u["uid"] = str(_u["uid"])  # 56-bit ids lose precision as JS numbers
-    orders = db().q("SELECT id,uid,kind,item,amount,status,error,created_at FROM orders ORDER BY created_at DESC LIMIT 200")
+    orders = db().q("SELECT id,uid,kind,item,amount,status,error,created_at,payload FROM orders ORDER BY created_at DESC LIMIT 200")
+    for _o in orders:  # surface what the auto-run of a paid service did, never the sealed inputs
+        try:
+            _p = json.loads(_o.pop("payload") or "{}")
+        except ValueError:
+            _p = {}
+        if _p.get("ran"):
+            _o["run_ok"], _o["run_msg"] = bool(_p.get("ok")), str(_p.get("message", ""))[:160]
     total = db().q1("SELECT COALESCE(SUM(amount),0) AS s, COUNT(*) AS n FROM orders WHERE status IN ('paid','done')")
     day = db().q1("SELECT COALESCE(SUM(amount),0) AS s FROM orders WHERE status IN ('paid','done') AND paid_at>%s",
                   (int(time.time()) - 86400,))
