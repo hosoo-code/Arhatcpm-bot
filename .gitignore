@@ -1,0 +1,14 @@
+__pycache__/
+*.pyc
+.env
+*.db
+.env
+.env.*
+!.env.example
+.vercel/
+*.sqlite
+*.sqlite3
+*.pem
+*.key
+venv/
+.venv/
