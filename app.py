@@ -492,7 +492,14 @@ def api_login():
     if not email or not password or len(email) > 200 or len(password) > 200:
         return jerr("Имэйл болон нууц үгээ оруулна уу.")
     nk = make_nuker()
-    res = asyncio.run(nk.account_login(email, password))
+    try:
+        res = asyncio.run(nk.account_login(email, password))
+    finally:
+        # Vercel reuses Python workers; close aiohttp resources before the event loop exits.
+        try:
+            asyncio.run(nk.aclose())
+        except Exception:
+            app.logger.warning("aiohttp cleanup after account login failed", exc_info=True)
     if not res or not res.get("ok"):
         record_attempt("login")
         msg = (res or {}).get("message", "")
@@ -893,7 +900,14 @@ def apply_pack(o, payload):
             mods["money"] = int(payload["money_after"])
         return await nk._modify(uid, mods)
 
-    r = asyncio.run(run())
+    try:
+        r = asyncio.run(run())
+    finally:
+        # ClientSession/TCPConnector must be closed while its event loop is still alive.
+        try:
+            asyncio.run(nk.aclose())
+        except Exception:
+            app.logger.warning("aiohttp cleanup after coin fulfil failed", exc_info=True)
     if not (r and r.get("ok")):
         raise RuntimeError("Coin нэмж чадсангүй: %s" % (r or {}).get("message", "Unknown"))
     payload.update(coin_done=True, money_done=True)
